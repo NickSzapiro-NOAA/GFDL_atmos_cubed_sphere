@@ -108,8 +108,13 @@ module fv_update_phys_mod
   use boundary_mod,       only: extrapolation_BC
   use fv_eta_mod,         only: get_eta_level
   use fv_timing_mod,      only: timing_on, timing_off
+<<<<<<< HEAD
   use fv_diagnostics_mod, only: prt_maxmin, range_check
   use fv_mapz_mod,        only: moist_cv, moist_cp
+=======
+  use fv_diagnostics_mod, only: prt_maxmin, range_check, Mw_air!_0d
+  use fv_thermodynamics_mod, only: moist_cv, moist_cp
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
 #if defined (ATMOS_NUDGE)
   use atmos_nudge_mod,    only: get_atmos_nudge, do_ps
 #elif defined (CLIMATE_NUDGE)
@@ -532,10 +537,26 @@ module fv_update_phys_mod
     ps_dt(:,:) = 0.
 
     if ( nudge ) then
+<<<<<<< HEAD
+=======
+       ! Initialize nudged diagnostics
+
+       if (allocated(nudge_diag%nudge_t_dt)) nudge_diag%nudge_t_dt = pt(is:ie,js:je,:)
+       if (allocated(nudge_diag%nudge_ps_dt)) nudge_diag%nudge_ps_dt = ps(is:ie,js:je)
+       if (allocated(nudge_diag%nudge_delp_dt)) nudge_diag%nudge_delp_dt = delp(is:ie,js:je,:)
+       if (allocated(nudge_diag%nudge_u_dt)) nudge_diag%nudge_u_dt = ua(is:ie,js:je,:)
+       if (allocated(nudge_diag%nudge_v_dt)) nudge_diag%nudge_v_dt = va(is:ie,js:je,:)
+       if (allocated(nudge_diag%nudge_qv_dt)) nudge_diag%nudge_qv_dt = q(is:ie,js:je,:,sphum)
+
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
 #if defined (ATMOS_NUDGE)
 !--------------------------------------------
 ! All fields will be updated; tendencies added
 !--------------------------------------------
+<<<<<<< HEAD
+=======
+
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
         call get_atmos_nudge ( Time, dt, is, ie, js, je,    &
              npz, ng, ps(is:ie,js:je), ua(is:ie, js:je,:),  &
              va(is:ie,js:je,:), pt(is:ie,js:je,:),          &
@@ -556,10 +577,20 @@ module fv_update_phys_mod
                   enddo
                enddo
             enddo
+<<<<<<< HEAD
+=======
+         endif
+
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
 #elif defined (CLIMATE_NUDGE)
 !--------------------------------------------
 ! All fields will be updated; tendencies added
 !--------------------------------------------
+<<<<<<< HEAD
+=======
+
+       call fv_climate_nudge ( Time, dt, is, ie, js, je, npz, pfull,    &
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
              lona(is:ie,js:je), lata(is:ie,js:je), phis(is:ie,js:je), &
              ptop, ak, bk, &
              ps(is:ie,js:je), ua(is:ie,js:je,:), va(is:ie,js:je,:), &
@@ -582,8 +613,15 @@ module fv_update_phys_mod
                enddo
             enddo
         endif
+<<<<<<< HEAD
 #elif defined (ADA_NUDGE)
 ! All fields will be updated except winds; wind tendencies added
+=======
+
+#elif defined (ADA_NUDGE)
+! All fields will be updated except winds; wind tendencies added
+
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
 !$omp parallel do default(shared)
         do j=js,je
           do k=2,npz+1
@@ -600,6 +638,10 @@ module fv_update_phys_mod
                             nwat, q,  phis, gridstruct, bd, domain )
 #else
 ! All fields will be updated except winds; wind tendencies added
+<<<<<<< HEAD
+=======
+
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
 !$OMP parallel do default(none) shared(is,ie,js,je,npz,pe,delp,ps)
         do j=js,je
           do k=2,npz+1
@@ -614,7 +656,19 @@ module fv_update_phys_mod
         call fv_nwp_nudge ( Time, dt, npx, npy, npz,  ps_dt, u_dt, v_dt, t_dt, q_dt_nudge,   &
                             zvir, ptop, ak, bk, ts, ps, delp, ua, va, pt,    &
                             nwat, q,  phis, gridstruct, bd, domain )
+<<<<<<< HEAD
 #endif
+=======
+
+
+#endif
+       if (allocated(nudge_diag%nudge_t_dt)) nudge_diag%nudge_t_dt = (pt(is:ie,js:je,:) - nudge_diag%nudge_t_dt) / dt
+       if (allocated(nudge_diag%nudge_ps_dt)) nudge_diag%nudge_ps_dt = (ps(is:ie,js:je) - nudge_diag%nudge_ps_dt) / dt
+       if (allocated(nudge_diag%nudge_delp_dt)) nudge_diag%nudge_delp_dt = (delp(is:ie,js:je,:) - nudge_diag%nudge_delp_dt) / dt
+       if (allocated(nudge_diag%nudge_u_dt)) nudge_diag%nudge_u_dt = (ua(is:ie,js:je,:) - nudge_diag%nudge_u_dt) / dt
+       if (allocated(nudge_diag%nudge_v_dt)) nudge_diag%nudge_v_dt = (va(is:ie,js:je,:) - nudge_diag%nudge_v_dt) / dt
+       if (allocated(nudge_diag%nudge_qv_dt)) nudge_diag%nudge_qv_dt = (q(is:ie,js:je,:,sphum) - nudge_diag%nudge_qv_dt) / dt
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
 
   endif         ! end nudging
 
@@ -749,7 +803,8 @@ module fv_update_phys_mod
                                                     call timing_off(' Update_dwinds')
 #ifdef GFS_PHYS
     call cubed_to_latlon(u, v, ua, va, gridstruct, &
-         npx, npy, npz, 1, gridstruct%grid_type, domain, gridstruct%bounded_domain, flagstruct%c2l_ord, bd)
+         npx, npy, npz, 1, gridstruct%grid_type, &
+         domain, gridstruct%bounded_domain, 4, bd)
 #endif
 
   if ( flagstruct%fv_debug ) then

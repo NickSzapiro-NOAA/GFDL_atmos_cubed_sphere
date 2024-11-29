@@ -19,6 +19,7 @@
 !* If not, see <http://www.gnu.org/licenses/>.
 !***********************************************************************
 
+<<<<<<< HEAD
 !>@brief The module 'fv_mapz' contains the vertical mapping routines \cite lin2004vertically
 !>@note April 12, 2012 -SJL: This revision may actually produce rounding level differences
 !! due to the elimination of KS to compute pressure level for remapping.
@@ -86,10 +87,23 @@ module fv_mapz_mod
 ! </table>
 
   use constants_mod,     only: radius, pi=>pi_8, rvgas, rdgas, grav, hlv, hlf, cp_air, cp_vapor
+=======
+! Linjiong Zhou: Nov 19, 2019
+! Revise the OpenMP code to avoid crash
+module fv_mapz_mod
+
+#ifdef OVERLOAD_R4
+  use constantsR4_mod,   only: pi=>pi_8, rdgas, grav, cp_air, cp_vapor
+#else
+  use constants_mod,     only: pi=>pi_8, rdgas, grav, cp_air, cp_vapor
+#endif
+  use fv_arrays_mod,     only: radius ! scaled for small earth
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
   use tracer_manager_mod,only: get_tracer_index
   use field_manager_mod, only: MODEL_ATMOS
   use fv_grid_utils_mod, only: g_sum, ptop_min, cubed_to_latlon, update_dwinds_phys
   use fv_fill_mod,       only: fillz
+<<<<<<< HEAD
   use mpp_domains_mod,   only: mpp_update_domains, domain2d
   use mpp_mod,           only: NOTE, FATAL, mpp_error, get_unit, mpp_root_pe, mpp_pe
   use fv_arrays_mod,     only: fv_grid_type, fv_grid_bounds_type, R_GRID, inline_mp_type
@@ -120,12 +134,30 @@ module fv_mapz_mod
   real, parameter :: w_max = 60.
   real, parameter :: w_min = -30.
   logical, parameter :: w_limiter = .false. ! doesn't work so well??
+=======
+  use mpp_domains_mod,   only: domain2d
+  use mpp_mod,           only: FATAL, NOTE, mpp_error
+  use fv_arrays_mod,     only: fv_grid_type, fv_grid_bounds_type, R_GRID, inline_mp_type
+  use fv_timing_mod,     only: timing_on, timing_off
+  use intermediate_phys_mod, only: intermediate_phys
+  use fv_operators_mod,  only: map_scalar, map1_ppm, mapn_tracer, map1_q2, map1_cubic
+  use fv_thermodynamics_mod, only: moist_cv, fv_thermo_type
+
+  implicit none
+  real, parameter:: consv_min = 0.001   ! below which no correction applies
+  real, parameter:: t_min= 184.   ! below which applies stricter constraint
+  real, parameter:: cv_air =  cp_air - rdgas ! = rdgas * (7/2-1) = 2.5*rdgas=717.68
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
 
   real(kind=4) :: E_Flux = 0.
   private
 
+<<<<<<< HEAD
   public compute_total_energy, Lagrangian_to_Eulerian, moist_cv, moist_cp,   &
          rst_remap, mappm, E_Flux, remap_2d, map_scalar
+=======
+  public Lagrangian_to_Eulerian, E_Flux, consv_min
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
 
 contains
 
@@ -133,6 +165,7 @@ contains
 !>@details It also includes the entry point for calling fast microphysical processes. This is typically calle on the k_split loop.
  subroutine Lagrangian_to_Eulerian(last_step, consv, ps, pe, delp, pkz, pk,   &
                                    mdt, pdt, npx, npy, km, is,ie,js,je, isd,ied,jsd,jed,       &
+<<<<<<< HEAD
                       nq, nwat, sphum, q_con, u, v, w, delz, pt, q, hs, r_vir, cp,  &
                       akap, cappa, kord_mt, kord_wz, kord_tr, kord_tm,  peln, te0_2d,        &
                       ng, ua, va, omga, te, ws, fill, reproduce_sum, out_dt, dtdt,      &
@@ -144,12 +177,31 @@ contains
   logical, intent(in):: fv_debug
   real,    intent(in):: mdt                   !< remap time step
   real,    intent(in):: pdt                   !< phys time step
+=======
+                      nq, nwat, sphum, q_con, u, v, w, delz, pt, q, hs, r_vir, cp, te_err, tw_err, &
+                      akap, cappa, kord_mt, kord_wz, kord_tr, kord_tm, remap_te, peln, te0_2d,        &
+                      ng, ua, va, omga, te, ws, fill, reproduce_sum,      &
+                      ptop, ak, bk, pfull, gridstruct, thermostruct, domain, do_sat_adj, &
+                      hydrostatic, hybrid_z, adiabatic, do_adiabatic_init, &
+                      do_inline_mp, inline_mp, bd, fv_debug, &
+                      do_fast_phys, do_intermediate_phys, consv_checker, adj_mass_vmr)
+
+  logical, intent(in):: last_step
+  logical, intent(in):: fv_debug
+  logical, intent(in):: do_fast_phys
+  logical, intent(in):: do_intermediate_phys
+  logical, intent(in):: consv_checker
+  integer, intent(in):: adj_mass_vmr
+  real,    intent(in):: mdt                   ! remap time step
+  real,    intent(in):: pdt                   ! phys time step
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
   integer, intent(in):: npx, npy
   integer, intent(in):: km
   integer, intent(in):: nq                     !< number of tracers (including h2o)
   integer, intent(in):: nwat
   integer, intent(in):: sphum                  !< index for water vapor (specific humidity)
   integer, intent(in):: ng
+<<<<<<< HEAD
   integer, intent(in):: is,ie,isd,ied          !< starting & ending X-Dir index
   integer, intent(in):: js,je,jsd,jed          !< starting & ending Y-Dir index
   integer, intent(in):: kord_mt                !< Mapping order for the vector winds
@@ -158,6 +210,16 @@ contains
   integer, intent(in):: kord_tm                !< Mapping order for thermodynamics
   integer, intent(in):: c2l_ord
   real, intent(in):: consv                  !< factor for TE conservation
+=======
+  integer, intent(in):: is,ie,isd,ied         ! starting & ending X-Dir index
+  integer, intent(in):: js,je,jsd,jed         ! starting & ending Y-Dir index
+  integer, intent(in):: kord_mt               ! Mapping order for the vector winds
+  integer, intent(in):: kord_wz               ! Mapping order/option for w
+  integer, intent(in):: kord_tr(nq)           ! Mapping order for tracers
+  integer, intent(in):: kord_tm               ! Mapping order for thermodynamics
+
+  real, intent(in):: consv                 ! factor for TE conservation
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
   real, intent(in):: r_vir
   real, intent(in):: cp
   real, intent(in):: akap
@@ -175,6 +237,7 @@ contains
   real, intent(in) :: bk(km+1)
   real, intent(in):: pfull(km)
   type(fv_grid_type), intent(IN), target :: gridstruct
+  type(fv_thermo_type), intent(IN), target :: thermostruct
   type(domain2d), intent(INOUT) :: domain
   type(fv_grid_bounds_type), intent(IN) :: bd
 
@@ -225,15 +288,21 @@ contains
 
   real rcp, rg, rrg, bkh, dtmp, k1k
   integer:: i,j,k
+<<<<<<< HEAD
   integer:: kdelz
   integer:: nt, liq_wat, ice_wat, rainwat, snowwat, cld_amt, graupel, hailwat, ccn_cm3, iq, n, kp, k_next
   integer :: ierr
+=======
+  integer:: nt, liq_wat, ice_wat, rainwat, snowwat, cld_amt, graupel, iq, n, kmp, kp, k_next
+  integer:: ccn_cm3, cin_cm3, aerosol
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
 
        k1k = rdgas/cv_air   ! akap / (1.-akap) = rg/Cv=0.4
         rg = rdgas
        rcp = 1./ cp
        rrg = -rdgas/grav
 
+<<<<<<< HEAD
        liq_wat = get_tracer_index (MODEL_ATMOS, 'liq_wat')
        ice_wat = get_tracer_index (MODEL_ATMOS, 'ice_wat')
        rainwat = get_tracer_index (MODEL_ATMOS, 'rainwat')
@@ -246,17 +315,33 @@ contains
        if ( do_adiabatic_init .or. do_sat_adj ) then
             GFDL_interstitial%fast_mp_consv = (.not.do_adiabatic_init) .and. consv>consv_min
        endif
+=======
+  liq_wat = get_tracer_index (MODEL_ATMOS, 'liq_wat')
+  ice_wat = get_tracer_index (MODEL_ATMOS, 'ice_wat')
+  rainwat = get_tracer_index (MODEL_ATMOS, 'rainwat')
+  snowwat = get_tracer_index (MODEL_ATMOS, 'snowwat')
+  graupel = get_tracer_index (MODEL_ATMOS, 'graupel')
+  cld_amt = get_tracer_index (MODEL_ATMOS, 'cld_amt')
+  ccn_cm3 = get_tracer_index (MODEL_ATMOS, 'ccn_cm3')
+  cin_cm3 = get_tracer_index (MODEL_ATMOS, 'cin_cm3')
+  aerosol = get_tracer_index (MODEL_ATMOS, 'aerosol')
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
 
 !$OMP parallel do default(none) shared(is,ie,js,je,km,pe,ptop,kord_tm,hydrostatic, &
 !$OMP                                  pt,pk,rg,peln,q,nwat,liq_wat,rainwat,ice_wat,snowwat, &
 !$OMP                                  graupel,hailwat,q_con,sphum,cappa,r_vir,rcp,k1k,delp, &
 !$OMP                                  delz,akap,pkz,te,u,v,ps, gridstruct, last_step, &
 !$OMP                                  ak,bk,nq,isd,ied,jsd,jed,kord_tr,fill, adiabatic, &
+<<<<<<< HEAD
 #ifdef MULTI_GASES
 !$OMP                                  num_gas,                                          &
 #endif
 !$OMP                                  hs,w,ws,kord_wz,omga,rrg,kord_mt,pe4)    &
 !$OMP                          private(qv,gz,cvm,kp,k_next,bkh,dp2,   &
+=======
+!$OMP                                  hs,w,ws,kord_wz,omga,rrg,kord_mt,pe4,cp,remap_te,thermostruct)&
+!$OMP                          private(gz,cvm,kp,k_next,bkh,dp2,dlnp,tpe,   &
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
 !$OMP                                  pe0,pe1,pe2,pe3,pk1,pk2,pn2,phis,q2,w2)
   do 1000 j=js,je+1
 
@@ -271,6 +356,7 @@ contains
         pe2(i,km+1) = pe(i,km+1,j)
      enddo
 
+<<<<<<< HEAD
   if ( j /= (je+1) ) then
        if ( kord_tm < 0 ) then
 ! Note: pt at this stage is Theta_v
@@ -320,6 +406,60 @@ contains
            call pkez(km, is, ie, js, je, j, pe, pk, akap, peln, pkz, ptop)
 ! Compute cp_air*Tm + KE
            do k=1,km
+=======
+     if ( j /= (je+1) ) then
+
+        if (  .not. remap_te ) then
+           if (  kord_tm < 0 ) then
+              ! Note: pt at this stage is Theta_v
+              if ( hydrostatic ) then
+                 ! Transform virtual pt to virtual Temp
+                 do k=1,km
+                    do i=is,ie
+                       pt(i,j,k) = pt(i,j,k)*(pk(i,j,k+1)-pk(i,j,k))/(akap*(peln(i,k+1,j)-peln(i,k,j)))
+                    enddo
+                 enddo
+              else
+                 ! Transform "density pt" to "density temp". (OK to have flag in outer loop)
+                 do k=1,km
+                    if (thermostruct%moist_kappa) then
+                       call moist_cv(is,ie,isd,ied,jsd,jed, km, j, k, nwat, sphum, liq_wat, rainwat,    &
+                            ice_wat, snowwat, graupel, q, gz(is:ie), cvm(is:ie))
+                       do i=is,ie
+                          q_con(i,j,k) = gz(i)
+                          cappa(i,j,k) = rdgas / ( rdgas + cvm(i)/(1.+r_vir*q(i,j,k,sphum)) )
+                          pt(i,j,k) = pt(i,j,k)*exp(cappa(i,j,k)/(1.-cappa(i,j,k))*log(rrg*delp(i,j,k)/delz(i,j,k)*pt(i,j,k)))
+                       enddo
+                    else
+                       do i=is,ie
+                          pt(i,j,k) = pt(i,j,k)*exp(k1k*log(rrg*delp(i,j,k)/delz(i,j,k)*pt(i,j,k)))
+                       enddo
+                    endif !moist_kappa
+                 enddo
+              endif         ! hydro test
+
+
+           endif !kord_tm
+        else
+           !----------------------------------
+           ! remap_te: Compute cp*T + KE +phis
+           do i=is,ie
+              phis(i,km+1) = hs(i,j)
+           enddo
+           if ( hydrostatic ) then
+              call pkez(km, is, ie, js, je, j, pe, pk, akap, peln, pkz, ptop)
+              do k=km,1,-1
+                 do i=is,ie
+                    phis(i,k) = phis(i,k+1) + cp_air*pt(i,j,k)*(pk(i,j,k+1)-pk(i,j,k))  !Pt:theta_v
+                 enddo
+              enddo
+              do k=1,km+1
+                 do i=is,ie
+                    phis(i,k) = phis(i,k) * pe1(i,k)
+                 enddo
+              enddo
+              do k=1,km
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
                  do i=is,ie
 #ifdef MULTI_GASES
                     pkz(i,j,k) = exp(virqd(q(i,j,k,1:num_gas))/vicpqd(q(i,j,k,1:num_gas))*log(pkz(i,j,k)))
@@ -329,8 +469,41 @@ contains
                                (u(i,j,k)+u(i,j+1,k))*(v(i,j,k)+v(i+1,j,k))*gridstruct%cosa_s(i,j))  &
                               + cp_air*pt(i,j,k)*pkz(i,j,k)
                  enddo
+<<<<<<< HEAD
            enddo
        endif
+=======
+              enddo
+           else
+              do k=km,1,-1
+                 do i=is,ie
+                    phis(i,k) = phis(i,k+1) - grav*delz(i,j,k)
+                 enddo
+                 if (thermostruct%moist_kappa) then
+                    call moist_cv(is,ie,isd,ied,jsd,jed, km, j, k, nwat, sphum, liq_wat, rainwat,    &
+                         ice_wat, snowwat, graupel, q, gz(is:ie), cvm(is:ie))
+                    do i=is,ie
+                       q_con(i,j,k) = gz(i)
+                       cappa(i,j,k) = rdgas / ( rdgas + cvm(i)/(1.+r_vir*q(i,j,k,sphum)) )
+                       pkz(i,j,k) = exp(cappa(i,j,k)/(1.-cappa(i,j,k))*log(rrg*delp(i,j,k)/delz(i,j,k)*pt(i,j,k)))
+                       te(i,j,k) = cvm(i)*pt(i,j,k)*pkz(i,j,k)/((1.+r_vir*q(i,j,k,sphum))*(1.-gz(i))) +     &
+                            0.5 * w(i,j,k)**2 + 0.25*gridstruct%rsin2(i,j)*(u(i,j,k)**2+u(i,j+1,k)**2 +  &
+                            v(i,j,k)**2+v(i+1,j,k)**2 -  &
+                            (u(i,j,k)+u(i,j+1,k))*(v(i,j,k)+v(i+1,j,k))*gridstruct%cosa_s(i,j)) +         &
+                            0.5*(phis(i,k+1)+phis(i,k))
+                    enddo
+                 else
+                    do i=is,ie
+                       pkz(i,j,k) = exp(k1k*log(rrg*delp(i,j,k)/delz(i,j,k)*pt(i,j,k)))
+                       te(i,j,k) = cv_air*pt(i,j,k)*pkz(i,j,k)/(1.+r_vir*q(i,j,k,sphum)) +     &
+                            0.5 * w(i,j,k)**2 + 0.25*gridstruct%rsin2(i,j)*(u(i,j,k)**2+u(i,j+1,k)**2 +  &
+                            v(i,j,k)**2+v(i+1,j,k)**2 -  &
+                            (u(i,j,k)+u(i,j+1,k))*(v(i,j,k)+v(i+1,j,k))*gridstruct%cosa_s(i,j)) +         &
+                            0.5*(phis(i,k+1)+phis(i,k))
+                    enddo
+                 endif
+              enddo
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
 
      if ( .not. hydrostatic ) then
            do k=1,km
@@ -425,6 +598,7 @@ contains
          enddo
       endif
 
+<<<<<<< HEAD
    if ( .not. hydrostatic ) then
 ! Remap vertical wind:
         call map1_ppm (km,   pe1,  w,  ws(is,j),   &
@@ -499,6 +673,147 @@ contains
 ! Update pk
 !----------
    do k=1,km+1
+=======
+      !3) Map W and density; recompute delz; limit w if needed
+      if ( .not. hydrostatic ) then
+         ! Remap vertical wind:
+         if (kord_wz < 0) then
+            call map1_ppm (km,   pe1,  w,  ws(is,j),   &
+                 km,   pe2,  w,              &
+                 is, ie, j, isd, ied, jsd, jed, &
+                 -3, abs(kord_wz))
+         else
+            call map1_ppm (km,   pe1,  w,  ws(is,j),   &
+                 km,   pe2,  w,              &
+                 is, ie, j, isd, ied, jsd, jed, &
+                 -2, abs(kord_wz))
+         endif
+         ! Remap delz for hybrid sigma-p coordinate
+         call map1_ppm (km,   pe1, delz,  gz(is:ie),   & ! works
+              km,   pe2, delz,              &
+              is, ie, j, is,  ie,  js,  je,  &
+              1, abs(kord_tm))
+         do k=1,km
+            do i=is,ie
+               delz(i,j,k) = -delz(i,j,k)*dp2(i,k)
+            enddo
+         enddo
+      endif
+
+      ! 3.1) Update pressure variables
+      do k=1,km+1
+         do i=is,ie
+            pk(i,j,k) = pk2(i,k)
+         enddo
+      enddo
+
+      if ( last_step ) then
+         ! 4.1) Start do_last_step
+         ! save omega field in pe3
+         do i=is,ie
+            pe3(i,1) = 0.
+         enddo
+         do k=2,km+1
+            do i=is,ie
+               pe3(i,k) = omga(i,j,k-1)
+            enddo
+         enddo
+      endif
+
+      do k=1,km+1
+         do i=is,ie
+            pe0(i,k)   = peln(i,k,j)
+            peln(i,k,j) =  pn2(i,k)
+         enddo
+      enddo
+
+      ! 3.2) Compute pkz
+      if ( .not. remap_te ) then
+         if ( hydrostatic ) then
+            do k=1,km
+               do i=is,ie
+                  pkz(i,j,k) = (pk2(i,k+1)-pk2(i,k))/(akap*(peln(i,k+1,j)-peln(i,k,j))) !MOIST_CAPPA not supported
+               enddo
+            enddo
+         else
+            ! Note: pt at this stage is T_v or T_m , unless kord_tm > 0
+            do k=1,km
+               if (thermostruct%moist_kappa) then
+                  call moist_cv(is,ie+1,isd,ied,jsd,jed, km, j, k, nwat, sphum, liq_wat, rainwat,    &
+                       ice_wat, snowwat, graupel, q, gz(is:ie+1), cvm(is:ie+1))
+                  if ( kord_tm < 0 ) then
+                     do i=is,ie
+                        q_con(i,j,k) = gz(i)
+                        cappa(i,j,k) = rdgas / ( rdgas + cvm(i)/(1.+r_vir*q(i,j,k,sphum)) )
+                        pkz(i,j,k) = exp(cappa(i,j,k)*log(rrg*delp(i,j,k)/delz(i,j,k)*pt(i,j,k)))
+                     enddo
+                  else
+                     do i=is,ie
+                        q_con(i,j,k) = gz(i)
+                        cappa(i,j,k) = rdgas / ( rdgas + cvm(i)/(1.+r_vir*q(i,j,k,sphum)) )
+                        pkz(i,j,k) = exp(cappa(i,j,k)/(1.-cappa(i,j,k))*log(rrg*delp(i,j,k)/delz(i,j,k)*pt(i,j,k)))
+                     enddo
+                  endif
+               else
+                  if ( kord_tm < 0 ) then
+                     do i=is,ie
+                        pkz(i,j,k) = exp(akap*log(rrg*delp(i,j,k)/delz(i,j,k)*pt(i,j,k)))
+                        ! Using dry pressure for the definition of the virtual potential temperature
+                        !             pkz(i,j,k) = exp(akap*log(rrg*(1.-q(i,j,k,sphum))*delp(i,j,k)/delz(i,j,k)*pt(i,j,k)/(1.+r_vir*q(i,j,k,sphum))))
+                     enddo
+                  else
+                     do i=is,ie
+                        pkz(i,j,k) = exp(k1k*log(rrg*delp(i,j,k)/delz(i,j,k)*pt(i,j,k)))
+                        ! Using dry pressure for the definition of the virtual potential temperature
+                        !             pkz(i,j,k) = exp(k1k*log(rrg*(1.-q(i,j,k,sphum))*delp(i,j,k)/delz(i,j,k)*pt(i,j,k)/(1.+r_vir*q(i,j,k,sphum))))
+                     enddo
+                  endif
+               endif !moist_kappa
+            enddo
+         endif
+         if ( kord_tm > 0 ) then
+            do k=1,km
+               do i=is,ie
+                  pt(i,j,k) = pt(i,j,k)*pkz(i,j,k) !Need Tv for energy calculations
+               enddo
+            enddo
+         endif
+      endif  ! end not remap_te
+
+      ! 3.3) On last step Interpolate omega/pe3 (defined at pe0) to remapped cell center (dp2)
+      if ( last_step ) then
+         do k=1,km
+            do i=is,ie
+               dp2(i,k) = 0.5*(peln(i,k,j) + peln(i,k+1,j))
+            enddo
+         enddo
+         do i=is,ie
+            k_next = 1
+            do n=1,km
+               kp = k_next
+               do k=kp,km
+                  if( dp2(i,n) <= pe0(i,k+1) .and. dp2(i,n) >= pe0(i,k) ) then
+                     omga(i,j,n) = pe3(i,k)  +  (pe3(i,k+1) - pe3(i,k)) *    &
+                          (dp2(i,n)-pe0(i,k)) / (pe0(i,k+1)-pe0(i,k) )
+                     k_next = k
+                     exit
+                  endif
+               enddo
+            enddo
+         enddo
+      endif     ! end last_step
+
+   endif !(j < je+1)
+
+   do i=is,ie+1
+      pe0(i,1) = pe(i,1,j)
+   enddo
+
+   !4) Remap winds
+
+   ! 4.1) map u (on STAGGERED grid)
+   do k=2,km+1
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
       do i=is,ie
          pk(i,j,k) = pk2(i,k)
       enddo
@@ -537,6 +852,7 @@ contains
             pkz(i,j,k) = exp(virqd(q(i,j,k,1:num_gas))/vicpqd(q(i,j,k,1:num_gas))*log(pkz(i,j,k)))
 #endif
          enddo
+<<<<<<< HEAD
       enddo
    else
 ! Note: pt at this stage is T_v or T_m
@@ -579,6 +895,48 @@ contains
                  pt(i,j,k) = pt(i,j,k)*pkz(i,j,k)
               enddo
            endif
+=======
+         ! calculate Tv from TE
+         if ( hydrostatic ) then !MOIST_CAPPA not supported
+            do k=km,1,-1
+               do i=is,ie
+                  tpe = te(i,j,k) - phis(i,k+1) - 0.25*gridstruct%rsin2(i,j)*(    &
+                       u(i,j,k)**2+u(i,j+1,k)**2 + v(i,j,k)**2+v(i+1,j,k)**2 -  &
+                       (u(i,j,k)+u(i,j+1,k))*(v(i,j,k)+v(i+1,j,k))*gridstruct%cosa_s(i,j) )
+                  dlnp = rg*(peln(i,k+1,j) - peln(i,k,j))
+                  pt(i,j,k)= tpe / (cp - pe2(i,k)*dlnp/delp(i,j,k))
+                  pkz(i,j,k) = (pk2(i,k+1)-pk2(i,k))/(akap*(peln(i,k+1,j)-peln(i,k,j)))
+                  phis(i,k) = phis(i,k+1) + dlnp*pt(i,j,k)
+               enddo
+            enddo           ! end k-loop
+         else
+            do k=km,1,-1
+               if (thermostruct%moist_kappa) then
+                  call moist_cv(is,ie,isd,ied,jsd,jed, km, j, k, nwat, sphum, liq_wat, rainwat,    &
+                       ice_wat, snowwat, graupel, q, gz(is:ie), cvm(is:ie))
+                  do i=is,ie
+                     q_con(i,j,k) = gz(i)
+                     cappa(i,j,k) = rdgas / ( rdgas + cvm(i)/(1.+r_vir*q(i,j,k,sphum)) )
+                     phis(i,k) = phis(i,k+1) - delz(i,j,k)*grav
+                     tpe = te(i,j,k) - 0.5*(phis(i,k)+phis(i,k+1)) - 0.5*w(i,j,k)**2 - 0.25*gridstruct%rsin2(i,j)*(    &
+                          u(i,j,k)**2+u(i,j+1,k)**2 + v(i,j,k)**2+v(i+1,j,k)**2 -  &
+                          (u(i,j,k)+u(i,j+1,k))*(v(i,j,k)+v(i+1,j,k))*gridstruct%cosa_s(i,j) )
+                     pt(i,j,k)= tpe / cvm(i)*(1.+r_vir*q(i,j,k,sphum))*(1.-gz(i))
+                     pkz(i,j,k) = exp(cappa(i,j,k)*log(rrg*delp(i,j,k)/delz(i,j,k)*pt(i,j,k)))
+                  enddo
+               else
+                  do i=is,ie
+                     phis(i,k) = phis(i,k+1) - delz(i,j,k)*grav
+                     tpe = te(i,j,k) - 0.5*(phis(i,k)+phis(i,k+1)) - 0.5*w(i,j,k)**2 - 0.25*gridstruct%rsin2(i,j)*(    &
+                          u(i,j,k)**2+u(i,j+1,k)**2 + v(i,j,k)**2+v(i+1,j,k)**2 -  &
+                          (u(i,j,k)+u(i,j+1,k))*(v(i,j,k)+v(i+1,j,k))*gridstruct%cosa_s(i,j) )
+                     pt(i,j,k)= tpe / cv_air *(1.+r_vir*q(i,j,k,sphum))
+                     pkz(i,j,k) = exp(akap*log(rrg*delp(i,j,k)/delz(i,j,k)*pt(i,j,k)))
+                  enddo
+               endif
+
+            enddo           ! end k-loop
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
          endif
 #endif
          enddo
@@ -703,9 +1061,42 @@ if( last_step .and. (.not.do_adiabatic_init)  ) then
                te_2d(i,j) = pe(i,km+1,j)*hs(i,j) - pe(i,1,j)*gz(i)
             enddo
 
+<<<<<<< HEAD
             do k=1,km
             do i=is,ie
                te_2d(i,j) = te_2d(i,j) + delp(i,j,k)*(cp*pt(i,j,k) +   &
+=======
+!$OMP parallel do default(none) shared(is,ie,js,je,km,ptop,u,v,pe,isd,ied,jsd,jed,te_2d,delp, &
+!$OMP                                  hydrostatic,hs,rg,pt,peln,cp,delz,nwat,rainwat,liq_wat, &
+!$OMP                                  ice_wat,snowwat,graupel,q_con,r_vir,sphum,w,pk,pkz,zsum1, &
+!$OMP                                  zsum0,te0_2d,gridstruct,q,kord_tm,te,remap_te,thermostruct) &
+!$OMP                          private(cvm,gz,phis)
+        do j=js,je
+           if ( remap_te ) then
+              do i=is,ie
+                 te_2d(i,j) = te(i,j,1)*delp(i,j,1)
+              enddo
+              do k=2,km
+                 do i=is,ie
+                    te_2d(i,j) = te_2d(i,j) + te(i,j,k)*delp(i,j,k)
+                 enddo
+              enddo
+           else
+              if ( hydrostatic ) then
+                 do i=is,ie
+                    gz(i) = hs(i,j)
+                    do k=1,km
+                       gz(i) = gz(i) + rg*pt(i,j,k)*(peln(i,k+1,j)-peln(i,k,j))
+                    enddo
+                 enddo
+                 do i=is,ie
+                    te_2d(i,j) = pe(i,km+1,j)*hs(i,j) - pe(i,1,j)*gz(i)
+                 enddo
+
+                 do k=1,km
+                    do i=is,ie
+                       te_2d(i,j) = te_2d(i,j) + delp(i,j,k)*(cp*pt(i,j,k) +   &
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
                             0.25*gridstruct%rsin2(i,j)*(u(i,j,k)**2+u(i,j+1,k)**2 +  &
                                                         v(i,j,k)**2+v(i+1,j,k)**2 -  &
                            (u(i,j,k)+u(i,j+1,k))*(v(i,j,k)+v(i+1,j,k))*gridstruct%cosa_s(i,j)))
@@ -722,6 +1113,7 @@ if( last_step .and. (.not.do_adiabatic_init)  ) then
               enddo
            enddo
 
+<<<<<<< HEAD
            do k=1,km
 #ifdef MOIST_CAPPA
               call moist_cv(is,ie,isd,ied,jsd,jed, km, j, k, nwat, sphum, liq_wat, rainwat,    &
@@ -737,6 +1129,39 @@ if( last_step .and. (.not.do_adiabatic_init)  ) then
                               0.5*(phis(i,k)+phis(i,k+1) + w(i,j,k)**2 + 0.5*gridstruct%rsin2(i,j)*( &
                               u(i,j,k)**2+u(i,j+1,k)**2 + v(i,j,k)**2+v(i+1,j,k)**2 -  &
                              (u(i,j,k)+u(i,j+1,k))*(v(i,j,k)+v(i+1,j,k))*gridstruct%cosa_s(i,j))))
+=======
+                 do k=1,km
+                    if (thermostruct%use_cond) then
+                       call moist_cv(is,ie,isd,ied,jsd,jed, km, j, k, nwat, sphum, liq_wat, rainwat,    &
+                            ice_wat, snowwat, graupel, q, gz(is:ie), cvm(is:ie))
+                       do i=is,ie
+                          ! KE using 3D winds:
+                          q_con(i,j,k) = gz(i)
+                          te_2d(i,j) = te_2d(i,j) + delp(i,j,k)*(cvm(i)*pt(i,j,k)/((1.+r_vir*q(i,j,k,sphum))*(1.-gz(i))) + &
+                               0.5*(phis(i,k)+phis(i,k+1) + w(i,j,k)**2 + 0.5*gridstruct%rsin2(i,j)*( &
+                               u(i,j,k)**2+u(i,j+1,k)**2 + v(i,j,k)**2+v(i+1,j,k)**2 -  &
+                               (u(i,j,k)+u(i,j+1,k))*(v(i,j,k)+v(i+1,j,k))*gridstruct%cosa_s(i,j))))
+                       enddo
+                    else
+                       do i=is,ie
+                          te_2d(i,j) = te_2d(i,j) + delp(i,j,k)*(cv_air*pt(i,j,k)/(1.+r_vir*q(i,j,k,sphum)) + &
+                               0.5*(phis(i,k)+phis(i,k+1) + w(i,j,k)**2 + 0.5*gridstruct%rsin2(i,j)*( &
+                               u(i,j,k)**2+u(i,j+1,k)**2 + v(i,j,k)**2+v(i+1,j,k)**2 -  &
+                               (u(i,j,k)+u(i,j+1,k))*(v(i,j,k)+v(i+1,j,k))*gridstruct%cosa_s(i,j))))
+                       enddo
+                    endif
+                 enddo   ! k-loop
+              endif  ! end non-hydro
+           endif  ! end non remapping te
+
+           do i=is,ie
+              te_2d(i,j) = te0_2d(i,j) - te_2d(i,j)
+              zsum1(i,j) = pkz(i,j,1)*delp(i,j,1)
+           enddo
+           do k=2,km
+              do i=is,ie
+                 zsum1(i,j) = zsum1(i,j) + pkz(i,j,k)*delp(i,j,k)
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
               enddo
 #else
               do i=is,ie
@@ -813,6 +1238,7 @@ if( last_step .and. (.not.do_adiabatic_init)  ) then
   endif        ! end consv check
 endif        ! end last_step check
 
+<<<<<<< HEAD
 ! Note: pt at this stage is T_v
 ! if ( (.not.do_adiabatic_init) .and. do_sat_adj ) then
 
@@ -827,11 +1253,26 @@ endif        ! end last_step check
       endif
     else
       call mpp_error (FATAL, 'Lagrangian_to_Eulerian: can not call CCPP fast physics because CCPP not initialized')
+=======
+!-----------------------------------------------------------------------
+! Intermediate Physics >>>
+! Note: if intemediate physics is disable, cloud fraction will be zero at the first time step.
+!-----------------------------------------------------------------------
+    if (do_intermediate_phys) then
+        call timing_on('INTERMEDIATE_PHYS')
+        call intermediate_phys (is, ie, js, je, isd, ied, jsd, jed, km, npx, npy, nq, nwat, &
+                 mdt, consv, akap, ptop, pfull, hs, te0_2d, u, &
+                 v, w, pt, delp, delz, q_con, cappa, q, pkz, r_vir, te_err, tw_err, &
+                 inline_mp, gridstruct, thermostruct, domain, bd, hydrostatic, do_adiabatic_init, &
+                 do_inline_mp, do_sat_adj, last_step, do_fast_phys, consv_checker, adj_mass_vmr)
+        call timing_off('INTERMEDIATE_PHYS')
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
     endif
                                            call timing_off('sat_adj2')
   endif   ! do_sat_adj
 
   if ( last_step ) then
+<<<<<<< HEAD
        ! Output temperature if last_step
 !!!  if ( is_master() ) write(*,*) 'dtmp=', dtmp, nwat
 !$OMP do
@@ -885,8 +1326,34 @@ endif        ! end last_step check
 #else
                     pt(i,j,k) = (pt(i,j,k)+dtmp*pkz(i,j,k)) / (1.+r_vir*q(i,j,k,sphum))
 #endif
+=======
+       ! 9a) Convert T_v/T_m to T if last_step
+!$OMP parallel do default(none) shared(is,ie,js,je,km,isd,ied,jsd,jed,hydrostatic,pt,adiabatic,cp, &
+!$OMP                                  nwat,rainwat,liq_wat,ice_wat,snowwat,graupel,r_vir,&
+!$OMP                                  sphum,pkz,dtmp,q,thermostruct) &
+!$OMP                          private(cvm,gz)
+     do k=1,km
+        do j=js,je
+           if (hydrostatic) then !This is re-factored from AM4 so answers may be different
+              do i=is,ie
+                 pt(i,j,k) = (pt(i,j,k)+dtmp/cp*pkz(i,j,k)) / (1.+r_vir*q(i,j,k,sphum)) !use_cond not implemented
+              enddo
+           else
+              if (thermostruct%use_cond) then
+                 call moist_cv(is,ie,isd,ied,jsd,jed, km, j, k, nwat, sphum, liq_wat, rainwat,    &
+                      ice_wat, snowwat, graupel, q, gz(is:ie), cvm(is:ie)) !gz is q_con
+                 do i=is,ie
+                    pt(i,j,k) = (pt(i,j,k)+dtmp/cvm(i)*pkz(i,j,k))/((1.+r_vir*q(i,j,k,sphum))*(1.-gz(i)))
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
                  enddo
+              else
+                 if ( .not. adiabatic ) then
+                    do i=is,ie
+                       pt(i,j,k) = (pt(i,j,k)+dtmp/cv_air*pkz(i,j,k)) / (1.+r_vir*q(i,j,k,sphum))
+                    enddo
+                 endif
               endif
+<<<<<<< HEAD
 #endif
            enddo   ! j-loop
         enddo  ! k-loop
@@ -901,12 +1368,39 @@ endif        ! end last_step check
           enddo
        enddo
     endif
+=======
+           endif
+        enddo   ! j-loop
+     enddo  ! k-loop
+!!$     if (hydrostatic) then
+!!$        thermostruct%pt_is_virtual = .false.
+!!$     else
+!!$        if (thermostruct%use_cond) then
+!!$           thermostruct%pt_is_virtual = .false.
+!!$           thermostruct%pt_is_density = .false.
+!!$        else
+!!$           if (.not. adiabatic) thermostruct%pt_is_virtual = .false.
+!!$        endif
+!!$     endif
+  else
+     ! 9b) not last_step: convert T_v/T_m back to theta_v/theta_m for dyn_core
+!$OMP parallel do default(none) shared(is,ie,js,je,km,pkz,pt)
+     do k=1,km
+        do j=js,je
+           do i=is,ie
+              pt(i,j,k) = pt(i,j,k)/pkz(i,j,k)
+           enddo
+        enddo
+     enddo
+     !thermostruct%pt_is_potential = .true.
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
   endif
 !$OMP end parallel
 
  end subroutine Lagrangian_to_Eulerian
 
 
+<<<<<<< HEAD
 !>@brief The subroutine 'compute_total_energy' performs the FV3-consistent computation of the global total energy.
 !>@details It includes the potential, internal (latent and sensible heat), kinetic terms.
  subroutine compute_total_energy(is, ie, js, je, isd, ied, jsd, jed, km,       &
@@ -1052,6 +1546,8 @@ endif        ! end last_step check
    endif
 
   end subroutine compute_total_energy
+=======
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
 
   subroutine pkez(km, ifirst, ilast, jfirst, jlast, j, &
                   pe, pk, akap, peln, pkz, ptop)
@@ -1110,6 +1606,7 @@ endif        ! end last_step check
 
  end subroutine pkez
 
+<<<<<<< HEAD
 
 
  subroutine remap_z(km, pe1, q1, kn, pe2, q2, i1, i2, iv, kord)
@@ -3645,4 +4142,6 @@ endif        ! end last_step check
 
  end subroutine moist_cp
 
+=======
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
 end module fv_mapz_mod

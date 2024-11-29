@@ -105,8 +105,13 @@
       use init_hydro_mod,    only: p_var, hydro_eq
       use fv_mp_mod,         only: is_master,        &
                                    domain_decomp, fill_corners, XDir, YDir, &
+<<<<<<< HEAD
                                    mp_stop, mp_reduce_sum, mp_reduce_max, mp_gather, mp_bcst
       use fv_grid_utils_mod, only: cubed_to_latlon, great_circle_dist, mid_pt_sphere,    &
+=======
+                                   mp_stop, mp_reduce_sum, mp_reduce_max, mp_gather
+      use fv_grid_utils_mod, only: great_circle_dist, mid_pt_sphere,    &
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
                                    ptop_min, inner_prod, get_latlon_vector, get_unit_vect2, &
                                    g_sum, latlon2xyz, cart_to_latlon, make_eta_level, f_p, project_sphere_v
       use fv_surf_map_mod,   only: surfdrv
@@ -4641,6 +4646,30 @@ end subroutine terminator_tracers
         real :: ze1(npz+1)
          real:: dz1(npz)
         real:: zvir
+<<<<<<< HEAD
+=======
+        real :: sigma, mu, amp, zint, zmid, qsum, pint, pmid
+        real :: N2, N2b, th0, ths, pks, rkap, ampb, thl
+        real :: dz, thp, pp, zt, p_t, pkp, dlogp, logpb, lcl, tl, qt
+        integer :: o3mr, liq_wat
+
+!Test case 20
+        real, dimension(npz+1) :: pe0, gz0, ue, ve, we, pte, qe
+        real :: d, dp, cor, exppr, exppz, gamma, Ts0, q00, exponent, ztrop, height, zp, rp
+        real :: qtrop, ttrop, zq1, zq2, r
+        real :: dum, dum1, dum2, dum3, dum4, dum5, dum6, uetmp, vetmp
+        real ::   pe_u(bd%is:bd%ie,npz+1,bd%js:bd%je+1)
+        real ::   pe_v(bd%is:bd%ie+1,npz+1,bd%js:bd%je)
+        real ::   ps_u(bd%is:bd%ie,bd%js:bd%je+1)
+        real ::   ps_v(bd%is:bd%ie+1,bd%js:bd%je)
+
+        real(kind=R_GRID) :: p1(2), p2(2), p3(2), p4(2)
+        real(kind=R_GRID) :: e1(3), e2(3), ex(3), ey(3)
+        integer :: z
+        real(kind=R_GRID)   :: p0(2)       ! Temporary Point
+        real :: d1, d2
+
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
         integer :: i, j, k, m, icenter, jcenter
 
         real, pointer, dimension(:,:,:)   :: agrid, grid
@@ -5024,7 +5053,11 @@ end subroutine terminator_tracers
 
         do k=1,npz
              zm = 0.5*(ze1(k)+ze1(k+1))
+<<<<<<< HEAD
            utmp = us0*tanh(zm/3.E3)
+=======
+           utmp = Umean*tanh(zm/3.E3) - Umean*0.5 ! subtract off mean wind
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
            do j=js,je+1
               do i=is,ie
                  u(i,j,k) = utmp
@@ -5037,6 +5070,7 @@ end subroutine terminator_tracers
                    .true., hydrostatic, nwat, domain, flagstruct%adiabatic)
 
 ! *** Add Initial perturbation ***
+<<<<<<< HEAD
         pturb = 2.
         r0 = 10.e3
         zc = 1.4e3         ! center of bubble  from surface
@@ -5046,6 +5080,17 @@ end subroutine terminator_tracers
            zm = 0.5*(ze1(k)+ze1(k+1))
            ptmp = ( (zm-zc)/zc ) **2
            if ( ptmp < 1. ) then
+=======
+        if (bubble_do) then
+           pturb = dt_amp ! 2.
+           r0 = dt_rad ! 10.e3
+           zc = 1.4e3         ! center of bubble  from surface
+           icenter = (npx-1)/2 + 1
+           jcenter = (npy-1)/2 + 1
+           do k=1, npz
+              zm = 0.5*(ze1(k)+ze1(k+1))
+              ptmp = ( (zm-zc)/zc ) **2
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
               do j=js,je
                  do i=is,ie
                    dist = ptmp+((i-icenter)*dx_const/r0)**2+((j-jcenter)*dy_const/r0)**2
@@ -5061,7 +5106,6 @@ end subroutine terminator_tracers
 !---------------------------
 ! Doubly periodic SuperCell, quarter circle hodograph
 ! M. Toy, Apr 2013, MWR
-        pturb = 2.5
         zvir = rvgas/rdgas - 1.
         p00 = 1000.E2
           ps(:,:) = p00
@@ -5101,10 +5145,15 @@ end subroutine terminator_tracers
               do i=is,ie
                  pt(i,j,k)   = ts1(k)
                   q(i,j,k,1) = qs1(k)
-                 delz(i,j,k) = rdgas/grav*ts1(k)*(1.+zvir*qs1(k))*(peln(i,k,j)-peln(i,k+1,j))
+                 !delz(i,j,k) = rdgas/grav*ts1(k)*(1.+zvir*qs1(k))*(peln(i,k,j)-peln(i,k+1,j))
                 enddo
              enddo
           enddo
+
+        call p_var(npz, is, ie, js, je, ptop, ptop_min, delp, delz, pt, ps,   &
+                   pe, peln, pk, pkz, kappa, q, ng, ncnst, area, dry_mass, .false., .false., &
+                   moist_phys, .false., nwat, domain, flagstruct%adiabatic, .true.)
+
 
         ze1(npz+1) = 0.
         do k=npz,1,-1
@@ -5112,7 +5161,6 @@ end subroutine terminator_tracers
         enddo
 
 ! Quarter-circle hodograph (Harris approximation)
-        us0 = 30.
         do k=1,npz
            zm = 0.5*(ze1(k)+ze1(k+1))
            if ( zm .le. 2.e3 ) then
@@ -5146,6 +5194,7 @@ end subroutine terminator_tracers
 
 ! *** Add Initial perturbation ***
         if (bubble_do) then
+<<<<<<< HEAD
             r0 = 10.e3
             zc = 1.4e3         ! center of bubble  from surface
             icenter = (npx-1)/2 + 1
@@ -5167,6 +5216,653 @@ end subroutine terminator_tracers
         endif
 
         case ( 101 )
+=======
+           pturb = dt_amp ! 2.
+           r0 = dt_rad ! 10.e3
+           zc = 1.4e3         ! center of bubble  from surface
+           icenter = (npx-1)/2 + 1
+           jcenter = (npy-1)/2 + 1
+           do k=1, npz
+              zm = 0.5*(ze1(k)+ze1(k+1))
+              ptmp = ( (zm-zc)/zc ) **2
+              do j=js,je
+                 do i=is,ie
+                    dist = ptmp+((i-icenter)*dx_const/r0)**2+((j-jcenter)*dy_const/r0)**2
+                    pt(i,j,k) = pt(i,j,k) + pturb*max(1.-sqrt(dist),0.)
+                 enddo
+              enddo
+           enddo
+        endif
+
+      case ( 19 )
+!---------------------------
+! Revised Doubly periodic SuperCell, straight wind (v==0)
+! Linjiong Zhou
+!--------------------------
+        zvir = rvgas/rdgas - 1.
+        p00 = 1000.E2
+          ps(:,:) = p00
+        phis(:,:) = 0.
+        do j=js,je
+           do i=is,ie
+                pk(i,j,1) = ptop**kappa
+                pe(i,1,j) = ptop
+              peln(i,1,j) = log(ptop)
+           enddo
+        enddo
+
+        do k=1,npz
+           do j=js,je
+              do i=is,ie
+                 delp(i,j,k) = ak(k+1)-ak(k) + ps(i,j)*(bk(k+1)-bk(k))
+                 pe(i,k+1,j) = ak(k+1) + ps(i,j)*bk(k+1)
+                 peln(i,k+1,j) = log(pe(i,k+1,j))
+                   pk(i,j,k+1) = exp( kappa*peln(i,k+1,j) )
+              enddo
+           enddo
+        enddo
+
+        i = is
+        j = js
+        do k=1,npz
+           pk1(k) = (pk(i,j,k+1)-pk(i,j,k))/(kappa*(peln(i,k+1,j)-peln(i,k,j)))
+        enddo
+
+        if (do_marine_sounding) then
+        call Marine_Sounding(npz, p00, pk1, ts1, qs1)
+        else
+        call SuperCell_Sounding_Marine(npz, p00, pk1, ts1, qs1)
+        endif
+
+        v(:,:,:) = 0.
+        w(:,:,:) = 0.
+        q(:,:,:,:) = 0.
+
+        do k=1,npz
+           do j=js,je
+              do i=is,ie
+                 pt(i,j,k)   = ts1(k)
+                  q(i,j,k,1) = qs1(k)
+                 delz(i,j,k) = rdgas/grav*ts1(k)*(1.+zvir*qs1(k))*(peln(i,k,j)-peln(i,k+1,j))
+                enddo
+             enddo
+          enddo
+
+        ze1(npz+1) = 0.
+        do k=npz,1,-1
+           ze1(k) = ze1(k+1) - delz(is,js,k)
+        enddo
+
+        do k=1,npz
+             zm = 0.5*(ze1(k)+ze1(k+1))
+           if (no_wind) then
+              us0 = 0.0 + umean
+           else
+              us0 = 14. + umean
+           endif
+           utmp = us0*tanh(zm/1.2E4)
+           do j=js,je+1
+              do i=is,ie
+                 u(i,j,k) = utmp
+              enddo
+           enddo
+        enddo
+
+        call p_var(npz, is, ie, js, je, ptop, ptop_min, delp, delz, pt, ps,   &
+                   pe, peln, pk, pkz, kappa, q, ng, ncnst, area, dry_mass, .false., .false., &
+                   .true., hydrostatic, nwat, domain, flagstruct%adiabatic)
+
+        if (gaussian_dt) then
+
+! *** Add Initial perturbation (Gaussian) ***
+        pturb = dt_amp
+        r0 = dt_rad ! 10.e3
+        zc = 1.4e3         ! center of bubble  from surface
+        icenter = (npx-1)/2 + 1
+        jcenter = (npy-1)/2 + 1
+        do k=1, npz
+           zm = 0.5*(ze1(k)+ze1(k+1))
+           ptmp = min(abs((zm-zc)/zc),1.0)
+           do j=js,je
+              do i=is,ie
+                 xr = min(abs((i-icenter)*dx_const/r0),1.0)
+                 yr = min(abs((j-jcenter)*dy_const/r0),1.0)
+                 dist = cos(pi/2*ptmp)**2*cos(pi/2*xr)**2*cos(pi/2*yr)**2
+                 pt(i,j,k) = pt(i,j,k) + pturb*dist
+              enddo
+           enddo
+        enddo
+
+        else if (bubble_do) then
+
+! *** Add Initial perturbation (Ellipse) ***
+        pturb = dt_amp
+        r0 = dt_rad ! 10.e3
+        zc = 1.4e3         ! center of bubble  from surface
+        icenter = (npx-1)/2 + 1
+        jcenter = (npy-1)/2 + 1
+        do k=1, npz
+           zm = 0.5*(ze1(k)+ze1(k+1))
+           ptmp = ( (zm-zc)/zc ) **2
+           do j=js,je
+              do i=is,ie
+                 dist = ptmp+((i-icenter)*dx_const/r0)**2+((j-jcenter)*dy_const/(r0*8))**2
+                 pt(i,j,k) = pt(i,j,k) + pturb*max(1.-sqrt(dist),0.)
+              enddo
+           enddo
+        enddo
+
+        endif
+
+
+
+        case ( 20 )
+!---------------------------------------------------------
+! Tropical cyclone
+! adapted from case 55 - Joseph M.
+!---------------------------------------------------------
+
+         !p0(1) = (0.) * pi / 180.
+         p0(1) = (-50.) * pi / 180. !weird physics IC (tsc) when this is around 0
+         p0(2) = (flagstruct%deglat) * pi / 180.
+
+         !original
+         !dp = 1115.
+         !rp = 100000.
+
+         dp = dp_TC
+         rp = rp_TC
+         Ts0 = Ts_TC
+
+         if (is_master()) print*, "Initializing TC (dp,rp):", dp, rp, &
+         "in a doubly periodic domain at: lon/lat (deg)", p0(1) * 180./pi, p0(2)*180. /pi
+
+         p00 = 101500.
+
+         ps = p00
+
+         do j=js,je
+         do i=is,ie
+            p2(:) = agrid(i,j,1:2)
+            r = great_circle_dist( p0, p2, radius )
+            ps(i,j) = p00 - dp*exp(-(r/rp)**1.5)
+            phis(i,j) = 0.
+         enddo
+         enddo
+
+        call prt_maxmin('PS', ps(is:ie,js:je), is, ie, js, je, 0, 1, 0.01)
+
+         ! Initialize delta-P
+         do z=1,npz
+         do j=js,je
+         do i=is,ie
+            delp(i,j,z) = ak(z+1)-ak(z) + ps(i,j)*(bk(z+1)-bk(z))
+         enddo
+         enddo
+         enddo
+
+         !Pressure
+         do j=js,je
+            do i=is,ie
+               pe(i,1,j) = ptop
+            enddo
+            do k=2,npz+1
+            do i=is,ie
+               pe(i,k,j) = pe(i,k-1,j) + delp(i,j,k-1)
+            enddo
+            enddo
+         enddo
+
+         !Pressure on v-grid and u-grid points
+         do j=js,je
+         do i=is,ie+1
+            p2(:) = 0.5*(grid(i,j,1:2)+grid(i,j+1,1:2))
+            r = great_circle_dist( p0, p2, radius )
+            ps_v(i,j) = p00 - dp*exp(-(r/rp)**1.5)
+         enddo
+         enddo
+         do j=js,je+1
+         do i=is,ie
+            p2(:) = 0.5*(grid(i,j,1:2)+grid(i+1,j,1:2))
+            r = great_circle_dist( p0, p2, radius )
+            ps_u(i,j) = p00 - dp*exp(-(r/rp)**1.5)
+         enddo
+         enddo
+
+         !Pressure
+         do j=js,je
+            do i=is,ie+1
+               pe_v(i,1,j) = ptop
+            enddo
+            do k=2,npz+1
+            do i=is,ie+1
+               pe_v(i,k,j) = ak(k) + ps_v(i,j)*bk(k)
+            enddo
+            enddo
+         enddo
+         do j=js,je+1
+            do i=is,ie
+               pe_u(i,1,j) = ptop
+            enddo
+            do k=2,npz+1
+            do i=is,ie
+               pe_u(i,k,j) = ak(k) + ps_u(i,j)*bk(k)
+            enddo
+            enddo
+         enddo
+
+         !Everything else
+         !if (adiabatic) then
+         !   zvir = 0.
+         !else
+            zvir = rvgas/rdgas - 1.
+         !endif
+
+         ! Use p0 from above
+         !p0 = (/ pi, pi/18. /)
+
+         exppr = 1.5
+         exppz = 2.
+         gamma = 0.007
+         !Ts0 = 302.15
+         q00 = 0.021
+         t00 = Ts0*(1.+zvir*q00)
+         exponent = rdgas*gamma/grav
+         ztrop = 15000.
+         zp = 7000.
+         cor = 2.*omega*sin(p0(2)) !Coriolis at vortex center
+
+         !Initialize winds separately on the D-grid
+         do j=js,je
+            do i=is,ie+1
+               p1(:) = grid(i  ,j ,1:2)
+               p2(:) = grid(i,j+1 ,1:2)
+               call mid_pt_sphere(p1, p2, p3)
+               call get_unit_vect2(p1, p2, e2)
+               call get_latlon_vector(p3, ex, ey)
+
+               d1 = sin(p0(2))*cos(p3(2)) - cos(p0(2))*sin(p3(2))*cos(p3(1)-p0(1))
+               d2 = cos(p0(2))*sin(p3(1)-p0(1))
+               d = max(1.e-15,sqrt(d1**2+d2**2))
+
+               r = great_circle_dist( p0, p3, radius )
+
+               do k=1,npz
+                  ptmp = 0.5*(pe_v(i,k,j)+pe_v(i,k+1,j))
+                  height = (t00/gamma)*(1.-(ptmp/ps_v(i,j))**exponent)
+                  if (height > ztrop) then
+                     v(i,j,k) = 0.
+                  else
+                     utmp = 1.d0/d*(-cor*r/2.d0+sqrt((cor*r/2.d0)**(2.d0) &
+                          - exppr*(r/rp)**exppr*rdgas*(t00-gamma*height) &
+                          /(exppz*height*rdgas*(t00-gamma*height)/(grav*zp**exppz) &
+                          +(1.d0-p00/dp*exp((r/rp)**exppr)*exp((height/zp)**exppz)))))
+                     vtmp = utmp*d2
+                     utmp = utmp*d1
+
+                     v(i,j,k) = utmp*inner_prod(e2,ex) + vtmp*inner_prod(e2,ey)
+
+                  endif
+               enddo
+            enddo
+         enddo
+         do j=js,je+1
+            do i=is,ie
+               p1(:) = grid(i,  j,1:2)
+               p2(:) = grid(i+1,j,1:2)
+               call mid_pt_sphere(p1, p2, p3)
+               call get_unit_vect2(p1, p2, e1)
+               call get_latlon_vector(p3, ex, ey)
+
+               d1 = sin(p0(2))*cos(p3(2)) - cos(p0(2))*sin(p3(2))*cos(p3(1)-p0(1))
+               d2 = cos(p0(2))*sin(p3(1)-p0(1))
+               d = max(1.e-15,sqrt(d1**2+d2**2))
+
+               r = great_circle_dist( p0, p3, radius )
+
+               do k=1,npz
+                  ptmp = 0.5*(pe_u(i,k,j)+pe_u(i,k+1,j))
+                  height = (t00/gamma)*(1.-(ptmp/ps_u(i,j))**exponent)
+                  if (height > ztrop) then
+                     v(i,j,k) = 0.
+                  else
+                     utmp = 1.d0/d*(-cor*r/2.d0+sqrt((cor*r/2.d0)**(2.d0) &
+                          - exppr*(r/rp)**exppr*rdgas*(t00-gamma*height) &
+                          /(exppz*height*rdgas*(t00-gamma*height)/(grav*zp**exppz) &
+                          +(1.d0-p00/dp*exp((r/rp)**exppr)*exp((height/zp)**exppz)))))
+                     vtmp = utmp*d2
+                     utmp = utmp*d1
+
+                     u(i,j,k) = utmp*inner_prod(e1,ex) + vtmp*inner_prod(e1,ey)
+                  endif
+               enddo
+
+            enddo
+         enddo
+
+         qtrop = 1.e-11
+         ttrop = t00 - gamma*ztrop
+         zq1 = 3000.
+         zq2 = 8000.
+
+         q(:,:,:,:) = 0.
+
+         do k=1,npz
+         do j=js,je
+         do i=is,ie
+               ptmp = 0.5*(pe(i,k,j)+pe(i,k+1,j))
+               height = (t00/gamma)*(1.-(ptmp/ps(i,j))**exponent)
+               if (height > ztrop) then
+                  q(i,j,k,1) = qtrop
+                  pt(i,j,k) = Ttrop
+               else
+                  q(i,j,k,1) = q00*exp(-height/zq1)*exp(-(height/zq2)**exppz)
+                  p2(:) = agrid(i,j,1:2)
+                  r = great_circle_dist( p0, p2, radius )
+                  pt(i,j,k) = (T00-gamma*height)/(1.d0+zvir*q(i,j,k,1))/(1.d0+exppz*Rdgas*(T00-gamma*height)*height &
+                       /(grav*zp**exppz*(1.d0-p00/dp*exp((r/rp)**exppr)*exp((height/zp)**exppz))))
+               end if
+         enddo
+         enddo
+         enddo
+
+
+         !Note that this is already the moist pressure
+         do j=js,je
+         do i=is,ie
+            ps(i,j) = pe(i,npz+1,j)
+         enddo
+         enddo
+
+         if (.not.hydrostatic) then
+             do k=1,npz
+                do j=js,je
+                   do i=is,ie
+                      delz(i,j,k) = rdgas*pt(i,j,k)*(1.+zvir*q(i,j,k,1))/grav*log(pe(i,k,j)/pe(i,k+1,j))
+                         w(i,j,k) = 0.0
+                   enddo
+                enddo
+             enddo
+         endif
+
+         call dtoa(u , v , ua, va, dx,dy,dxa,dya,dxc,dyc,npx, npy, ng, bd)
+
+         call prt_maxmin('PS end', ps(is:ie,js:je), is, ie, js, je, 0, 1, 0.01)
+         call prt_maxmin('Delz', delz(is:ie,js:je,:), is, ie, js, je, 0, 1, 0.01)
+
+         call p_var(npz, is, ie, js, je, ptop, ptop_min, delp, delz, pt, ps,   &
+                   pe, peln, pk, pkz, kappa, q, ng, ncnst, area, dry_mass, .false., .false., &
+                   .true., hydrostatic, nwat, domain, flagstruct%adiabatic)
+
+        case ( 21 )
+!---------------------------------------------------------
+! Mountain wave
+!---------------------------------------------------------
+           t00 = 288.
+           N2 = 0.01**2
+           p00 = 1.e5
+           pk0 = exp(kappa*log(p00))
+           th0 = t00/pk0
+           amp = grav*grav/(cp_air*N2)
+           rkap = 1./kappa
+
+           !1. set up topography (uniform-in-y)
+           icenter = npx/2
+           jcenter = npy/2
+           do j=jsd,jed
+              do i=isd,ied
+                 dist=(i-icenter)*dx_const
+                 phis(i,j)=250.*exp(-(dist/5000.)**2)*cos(pi*dist/4000.)*cos(pi*dist/4000.)
+                 gz(i,j,npz+1) = phis(i,j)
+              enddo
+           enddo
+
+           !2. Compute surface pressure
+           !    then form pressure surfaces
+           do j=jsd,jed
+              do i=isd,ied
+                 ths = th0*exp(phis(i,j)*N2/grav)
+                 pks = pk0 + amp*(1./ths - 1./th0)
+                 ps(i,j) = exp(rkap*log(pks))
+              enddo
+           enddo
+
+           do k=1,npz+1
+              do j=js,je
+                 do i=is,ie
+                    pe(i,k,j) = ak(k) + ps(i,j)*bk(k)
+                    peln(i,k,j) = log(pe(i,k,j))
+                    pk(i,j,k) = exp(kappa*log(pe(i,k,j)))
+                 enddo
+              enddo
+           enddo
+           do k=1,npz
+              do j=js,je
+                 do i=is,ie
+                    delp(i,j,k) = pe(i,k+1,j) - pe(i,k,j)
+                    !delp(i,j,k) = ak(k+1) - ak(k) + ps(i,j)*(bk(k+1) - bk(k))
+                    pkz(i,j,k) = delp(i,j,k)/(peln(i,k+1,j)-peln(i,k,j))
+                    pkz(i,j,k) = exp(kappa*log(pkz(i,j,k)))
+                 enddo
+              enddo
+           enddo
+           ptop = ak(1)
+
+           !3. Set up thermal profile: N = 0.02
+           do j=js,je
+              do i=is,ie
+                 ths = exp(-phis(i,j)*N2/grav)/th0
+                 ths = ths - (pk(i,j,npz+1)-pkz(i,j,npz))/amp
+                 pt(i,j,npz) = pkz(i,j,npz)/ths
+                 delz(i,j,npz) = rdgas/grav*pt(i,j,npz)*(peln(i,npz,j)-peln(i,npz+1,j))
+                 gz(i,j,npz) = gz(i,j,npz+1) - delz(i,j,npz)
+              enddo
+           enddo
+
+           do k=npz-1,1,-1
+              do j=js,je
+                 do i=is,ie
+                    ths = pkz(i,j,k+1)/pt(i,j,k+1) - (pkz(i,j,k+1)-pkz(i,j,k))/amp
+                    pt(i,j,k) = pkz(i,j,k)/ths
+                    delz(i,j,k) = rdgas/grav*pt(i,j,k)*(peln(i,k,j)-peln(i,k+1,j))
+                    gz(i,j,k) = gz(i,j,k+1) - delz(i,j,k)
+                 enddo
+              enddo
+           enddo
+
+           !4. Set up wind profile:
+           u = 10.0
+           v = 0.0
+           w = 0.0
+           q = 0.0
+
+           !5. Re-adjust phis and gz ; set up other variables
+           do j=jsd,jed
+              do i=isd,ied
+                 phis(i,j) = phis(i,j)*grav
+              enddo
+           enddo
+           do k=1,npz+1
+              do j=jsd,jed
+                 do i=isd,ied
+                    gz(i,j,k) = gz(i,j,k)*grav
+                 enddo
+              enddo
+           enddo
+
+          call p_var(npz, is, ie, js, je, ptop, ptop_min, delp, delz, pt, ps,   &
+                     pe, peln, pk, pkz, kappa, q, ng, ncnst, area, dry_mass, .false., .false., &
+                     moist_phys, hydrostatic, nwat, domain, flagstruct%adiabatic, .not. hydrostatic )
+
+       case ( 22 )
+!---------------------------------------------------------
+! Uniform-in-y resting + shear flow over Schar topography
+!---------------------------------------------------------
+           t00 = 300.
+           N2 = 0.01**2
+           N2b = 0.02**2
+           p00 = 1.e5
+           pk0 = exp(kappa*log(p00))
+           th0 = t00/pk0
+           amp = grav*grav/(cp_air*N2)
+           ampb = grav*grav/(cp_air*N2b)
+           rkap = 1./kappa
+
+#ifdef UNIFORM_DZ
+           !0. Set up uniform ~500-m grid spacing
+           !(This is a primitive method for creating a hybrid coordinate
+           ! and produces discontinuities.)
+           dz = 500.
+           ze = 0.0
+           zt = 8000.
+           !zt = 5000.
+           thp = th0
+           pkp = pk0
+           ak(npz+1) = 0.0
+           bk(npz+1) = 1.0
+
+           ths = th0*exp(zt*N2/grav)
+           pks = pk0 + amp*(1./ths - 1./th0)
+           p_t  = exp(1./kappa*log(pks))
+
+           if (is_master()) write(*,'(I3, 2F11.3)') npz+1, ak(npz+1), bk(npz+1)
+           if (is_master()) write(*,'(2F11.3)') ths*pk0, p_t
+
+           do k=npz,1,-1
+              ze = ze+dz
+              if (ze >= 10000.) then
+                 ths = thp*exp(dz*N2b/grav)
+                 pks = pkp + ampb*(1./ths - 1./thp)
+              else
+                 ths = thp*exp(dz*N2/grav)
+                 pks = pkp + amp*(1./ths - 1./thp)
+              endif
+              pp = exp(1./kappa*log(pks))
+              if (pp <= p_t) then
+                 ak(k) = pp
+                 bk(k) = 0.0
+              else
+                 ak(k) = p_t*(pp-p00)/(p_t-p00)
+                 bk(k) = (pp-p_t)/(p00-p_t)
+              endif
+              thp = ths
+              pkp = pks
+              if (is_master()) write(*,'(I3, 5F11.3)') k, ak(k), bk(k), ak(k+1)-ak(k) + p00*(bk(k+1)-bk(k)), ths*pk0, pp
+
+           enddo
+
+           call mpp_sync()
+#endif
+
+           !1. set up topography (uniform-in-y)
+           icenter = npx/2
+           jcenter = npy/2
+           do j=jsd,jed
+              do i=isd,ied
+                 dist=(i-icenter)*dx_const
+                 phis(i,j)=2000.*exp(-(dist/10000.)**2)*cos(pi*dist/8000.)*cos(pi*dist/8000.)
+                 gz(i,j,npz+1) = phis(i,j)
+              enddo
+           enddo
+
+           !2. Compute surface pressure assuming constant N = 0.01
+           !    then form pressure surfaces
+           do j=jsd,jed
+              do i=isd,ied
+                 ths = th0*exp(phis(i,j)*N2/grav)
+                 pks = pk0 + amp*(1./ths - 1./th0)
+                 ps(i,j) = exp(rkap*log(pks))
+              enddo
+           enddo
+
+           do k=1,npz+1
+              do j=js,je
+                 do i=is,ie
+                    pe(i,k,j) = ak(k) + ps(i,j)*bk(k)
+                    peln(i,k,j) = log(pe(i,k,j))
+                    pk(i,j,k) = exp(kappa*log(pe(i,k,j)))
+                 enddo
+              enddo
+           enddo
+           do k=1,npz
+              do j=js,je
+                 do i=is,ie
+                    delp(i,j,k) = pe(i,k+1,j) - pe(i,k,j)
+                    !delp(i,j,k) = ak(k+1) - ak(k) + ps(i,j)*(bk(k+1) - bk(k))
+                    pkz(i,j,k) = delp(i,j,k)/(peln(i,k+1,j)-peln(i,k,j))
+                    pkz(i,j,k) = exp(kappa*log(pkz(i,j,k)))
+                 enddo
+              enddo
+           enddo
+           ptop = ak(1)
+
+           !2. Set up thermal profile: N = 0.01 below 14 km and 0.02 above 14 km.
+           do j=js,je
+              do i=is,ie
+                 ths = exp(-phis(i,j)*N2/grav)/th0
+                 ths = ths - (pk(i,j,npz+1)-pkz(i,j,npz))/amp
+                 pt(i,j,npz) = pkz(i,j,npz)/ths
+                 delz(i,j,npz) = rdgas/grav*pt(i,j,npz)*(peln(i,npz,j)-peln(i,npz+1,j))
+                 gz(i,j,npz) = gz(i,j,npz+1) - delz(i,j,npz)
+              enddo
+           enddo
+
+           do k=npz-1,1,-1
+              do j=js,je
+                 do i=is,ie
+                    if (gz(i,j,k+1) < 14000.) then
+                       ths = pkz(i,j,k+1)/pt(i,j,k+1) - (pkz(i,j,k+1)-pkz(i,j,k))/amp
+                    else
+                       ths = pkz(i,j,k+1)/pt(i,j,k+1) - (pkz(i,j,k+1)-pkz(i,j,k))/ampb
+                    endif
+                    pt(i,j,k) = pkz(i,j,k)/ths
+                    delz(i,j,k) = rdgas/grav*pt(i,j,k)*(peln(i,k,j)-peln(i,k+1,j))
+                    gz(i,j,k) = gz(i,j,k+1) - delz(i,j,k)
+                 enddo
+              enddo
+           enddo
+
+           !3. Set up wind profile: 0 below 10 km, 20 above 14 km, linear between
+           ! (recall this is uniform-in-y; a 3D problem would require
+           !  computing staggered height from cell-centroid gz)
+           do k=npz,1,-1
+              do j=js,je+1
+                 do i=is,ie
+                    if (gz(i,js,k+1) < 10000.) then
+                       u(i,j,k) = 0.0
+                    elseif (gz(i,js,k+1) < 14000.) then
+                       u(i,j,k) = 0.005*(0.5*(gz(i,js,k)+gz(i,js,k+1))-10000.)
+                    else
+                       u(i,j,k) = 20.0
+                    endif
+                 enddo
+              enddo
+           enddo
+           v = 0.0
+           w = 0.0
+           q = 0.0
+
+           !4. Re-adjust phis and gz ; set up other variables
+           do j=jsd,jed
+              do i=isd,ied
+                 phis(i,j) = phis(i,j)*grav
+              enddo
+           enddo
+           do k=1,npz+1
+              do j=jsd,jed
+                 do i=isd,ied
+                    gz(i,j,k) = gz(i,j,k)*grav
+                 enddo
+              enddo
+           enddo
+
+          call p_var(npz, is, ie, js, je, ptop, ptop_min, delp, delz, pt, ps,   &
+                     pe, peln, pk, pkz, kappa, q, ng, ncnst, area, dry_mass, .false., .false., &
+                     moist_phys, hydrostatic, nwat, domain, flagstruct%adiabatic, .not. hydrostatic )
+
+
+      case ( 101 )
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
 
 ! IC for LES
          t00 = 250.      ! constant temp
@@ -5695,7 +6391,11 @@ end subroutine terminator_tracers
      write(*,*) 'Computing sounding for super-cell test'
  endif
 
+<<<<<<< HEAD
  call qsmith_init
+=======
+ !call qs_init
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
 
  dz0 = 50.
  zs(ns) = 0.
@@ -5740,6 +6440,7 @@ end subroutine terminator_tracers
 !      if ( (is_master()) ) write(*,*) k, temp1, rh(k)
        if ( pk(k) > 0. ) then
             pp(k) = exp(log(pk(k))/kappa)
+<<<<<<< HEAD
 #ifdef SUPER_K
             qs(k) = 380./pp(k)*exp(17.27*(temp1-273.)/(temp1-36.))
             qs(k) = min( qv0, rh(k)*qs(k) )
@@ -5753,6 +6454,248 @@ end subroutine terminator_tracers
 #endif
 
 #endif
+=======
+            !qs(k) = min(qv0, rh(k)*wqs(temp1, pp(k), qs(k)))
+            !qs(k) = min(qv0, rh(k)*qs_blend(temp1, pp(k), qs(k)))
+            qs(k) = 380./pp(k)*exp(17.27*(temp1-273.)/(temp1-36.))
+            qs(k) = min( qv0, rh(k)*qs(k) )
+            !if ( (is_master()) ) write(*,*) 0.001*pp(k), qs(k)
+       else
+            !if ( (is_master()) ) write(*,*) n, k, pk(k)
+            call mpp_error(FATAL, 'Super-Cell case: pk < 0')
+       endif
+    enddo
+ enddo
+
+! Interpolate to p levels using pk1: p**kappa
+ do 555 k=1, km
+    if ( pk1(k) .le. pk(1) ) then
+         tp(k) = pt(1)*pk(1)/pk1(k)   ! isothermal above
+         qp(k) = qst                  ! set to stratosphere value
+    elseif ( pk1(k) .ge. pk(ns) ) then
+         tp(k) = pt(ns)
+         qp(k) = qs(ns)
+    else
+      do kk=1,ns-1
+         if( (pk1(k).le.pk(kk+1)) .and. (pk1(k).ge.pk(kk)) ) then
+             fac_z = (pk1(k)-pk(kk))/(pk(kk+1)-pk(kk))
+             tp(k) = pt(kk) + (pt(kk+1)-pt(kk))*fac_z
+             qp(k) = qs(kk) + (qs(kk+1)-qs(kk))*fac_z
+             goto 555
+         endif
+      enddo
+   endif
+
+555  continue
+
+ do k=1,km
+    tp(k) = tp(k)*pk1(k)    ! temperature
+    tp(k) = max(Tmin, tp(k))
+   if (is_master()) print*, k, exp(cp_air/rdgas*log(pk1(k))), tp(k), qp(k)
+
+ enddo
+
+ end subroutine SuperCell_Sounding
+
+! added by Linjiong Zhou
+ subroutine SuperCell_Sounding_Marine(km, ps, pk1, tp, qp)
+ use gfdl_mp_mod, only: qs_init, wqs, mqs
+! Morris Weisman & J. Klemp 2002 sounding
+! Output sounding on pressure levels:
+ integer, intent(in):: km
+ real, intent(in):: ps     ! surface pressure (Pa)
+ real, intent(in), dimension(km):: pk1
+ real, intent(out), dimension(km):: tp, qp
+! Local:
+ integer, parameter:: ns = 401
+ integer, parameter:: nx = 3
+ real, dimension(ns):: zs, pt, qs, us, rh, pp, pk, dpk, dqdt
+ real, parameter:: Tmin = 175.
+ real, parameter:: p00 = 1.0e5
+ real, parameter:: qst = 3.0e-6
+ real, parameter:: qv0 = 1.7e-2  ! higher surface specific humidity
+ real, parameter:: ztr = 12.E3
+ real, parameter:: ttr = 213.
+ real, parameter:: ptr = 353.    ! higher Tropopause potential temp.
+ real, parameter:: pt0 = 300.    ! surface potential temperature
+ real:: dz0, zvir, fac_z, pk0, temp1, p2
+ integer:: k, n, kk
+
+ zvir = rvgas/rdgas - 1.
+ pk0 = p00**kappa
+ pp(ns) = ps
+ pk(ns) = ps**kappa
+ if ( (is_master()) ) then
+     write(*,*) 'Computing sounding for super-cell test'
+ endif
+
+ !call qs_init
+
+ dz0 = 50.
+ zs(ns) = 0.
+ qs(:) = qst
+ rh(:) = 0.25
+
+ do k=ns-1, 1, -1
+    zs(k) = zs(k+1) + dz0
+ enddo
+
+ do k=1,ns
+! Potential temperature
+    if ( zs(k) .gt. ztr ) then
+! Stratosphere:
+         pt(k) = ptr*exp(grav*(zs(k)-ztr)/(cp_air*ttr))
+    else
+! Troposphere:
+         fac_z = (zs(k)/ztr)**1.25
+         pt(k) = pt0 + (ptr-pt0)* fac_z
+         rh(k) =  1. -     0.75 * fac_z
+! First guess on q:
+         qs(k) = qv0 - (qv0-qst)*fac_z
+    endif
+    pt(k) = pt(k) / pk0
+ enddo
+
+!--------------------------------------
+! Iterate nx times with virtual effect:
+!--------------------------------------
+ do n=1, nx
+    do k=1,ns-1
+        temp1 = 0.5*(pt(k)*(1.+zvir*qs(k)) + pt(k+1)*(1.+zvir*qs(k+1)))
+       dpk(k) = grav*(zs(k)-zs(k+1))/(cp_air*temp1)   ! DPK > 0
+    enddo
+
+    do k=ns-1,1,-1
+       pk(k) = pk(k+1) - dpk(k)
+    enddo
+
+    do k=1, ns
+       temp1 = pt(k)*pk(k)
+!      if ( (is_master()) ) write(*,*) k, temp1, rh(k)
+       if ( pk(k) > 0. ) then
+            pp(k) = exp(log(pk(k))/kappa)
+            qs(k) = 380./pp(k)*exp(17.27*(temp1-273.)/(temp1-36.))
+            qs(k) = min( qv0, rh(k)*qs(k) )
+            !if ( (is_master()) .and. n=1 ) write(*,*) 0.01*pp(k), qs(k)
+       else
+            !if ( (is_master()) ) write(*,*) n, k, pk(k)
+            call mpp_error(FATAL, 'Super-Cell case: pk < 0')
+       endif
+    enddo
+ enddo
+
+! Interpolate to p levels using pk1: p**kappa
+ do 555 k=1, km
+    if ( pk1(k) .le. pk(1) ) then
+         tp(k) = pt(1)*pk(1)/pk1(k)   ! isothermal above
+         qp(k) = qst                  ! set to stratosphere value
+    elseif ( pk1(k) .ge. pk(ns) ) then
+         tp(k) = pt(ns)
+         qp(k) = qs(ns)
+    else
+      do kk=1,ns-1
+         if( (pk1(k).le.pk(kk+1)) .and. (pk1(k).ge.pk(kk)) ) then
+             fac_z = (pk1(k)-pk(kk))/(pk(kk+1)-pk(kk))
+             tp(k) = pt(kk) + (pt(kk+1)-pt(kk))*fac_z
+             qp(k) = qs(kk) + (qs(kk+1)-qs(kk))*fac_z
+             goto 555
+         endif
+      enddo
+    endif
+555  continue
+
+ do k=1,km
+    tp(k) = tp(k)*pk1(k)    ! temperature
+    tp(k) = max(Tmin, tp(k))
+   if (is_master()) print*, k, exp(cp_air/rdgas*log(pk1(k))), tp(k), qp(k)
+ enddo
+
+ end subroutine SuperCell_Sounding_Marine
+
+ ! added by Linjiong Zhou
+ subroutine Marine_Sounding(km, ps, pk1, tp, qp)
+ use gfdl_mp_mod, only: qs_init, wqs, mqs
+! JASMINE CETRONE AND ROBERT A. HOUZE JR. MWR 225
+! Output sounding on pressure levels:
+ integer, intent(in):: km
+ real, intent(in):: ps     ! surface pressure (Pa)
+ real, intent(in), dimension(km):: pk1
+ real, intent(out), dimension(km):: tp, qp
+! Local:
+ integer, parameter:: ns = 401
+ integer, parameter:: nx = 3
+ real, dimension(ns):: zs, pt, qs, us, rh, pp, pk, dpk, dqdt
+ real, parameter:: Tmin = 175.
+ real, parameter:: p00 = 1.0e5
+ real, parameter:: qst = 3.0e-6
+ real, parameter:: qv0 = 2.0e-2
+ real, parameter:: ztr = 12.E3
+ real, parameter:: ttr = 213.
+ real, parameter:: ptr = 346.    ! Tropopause potential temp.
+ real, parameter:: pt0 = 300.    ! surface potential temperature
+ real:: dz0, zvir, fac_z, pk0, temp1, p2
+ integer:: k, n, kk
+
+
+ zvir = rvgas/rdgas - 1.
+ pk0 = p00**kappa
+ pp(ns) = ps
+ pk(ns) = ps**kappa
+ if ( (is_master()) ) then
+     write(*,*) 'Computing sounding for super-cell test'
+ endif
+
+ call qs_init
+
+ dz0 = 50.
+ zs(ns) = 0.
+ qs(:) = qst
+ rh(:) = 0.25
+
+ do k=ns-1, 1, -1
+    zs(k) = zs(k+1) + dz0
+ enddo
+
+ do k=1,ns
+! Potential temperature
+    if ( zs(k) .gt. ztr ) then
+! Stratosphere:
+         pt(k) = ptr*exp(grav*(zs(k)-ztr)/(cp_air*ttr))
+    else
+! Troposphere:
+         fac_z = (zs(k)/ztr)**1.25
+         pt(k) = (pt0 + (ptr-pt0)* fac_z**1.25)*(ztr-zs(k))/ztr+&
+                 (pt0 + (ptr-pt0)* fac_z**0.15)*zs(k)/ztr
+         rh(k) =  1. -     0.75 * fac_z
+! First guess on q:
+         qs(k) = (qv0 - (qv0-qst)* fac_z**0.50)*(ztr-zs(k))/ztr+&
+                 (qv0 - (qv0-qst)* fac_z**0.01)*zs(k)/ztr
+    endif
+    pt(k) = pt(k) / pk0
+ enddo
+
+!--------------------------------------
+! Iterate nx times with virtual effect:
+!--------------------------------------
+ do n=1, nx
+    do k=1,ns-1
+        temp1 = 0.5*(pt(k)*(1.+zvir*qs(k)) + pt(k+1)*(1.+zvir*qs(k+1)))
+       dpk(k) = grav*(zs(k)-zs(k+1))/(cp_air*temp1)   ! DPK > 0
+    enddo
+
+    do k=ns-1,1,-1
+       pk(k) = pk(k+1) - dpk(k)
+    enddo
+
+    do k=1, ns
+       temp1 = pt(k)*pk(k)
+!      if ( (is_master()) ) write(*,*) k, temp1, rh(k)
+       if ( pk(k) > 0. ) then
+            pp(k) = exp(log(pk(k))/kappa)
+!            qs(k) = min(qv0, rh(k)*wqs(temp1, pp(k), qs(k)))
+            qs(k) = 380./pp(k)*exp(17.27*(temp1-273.)/(temp1-36.))
+            qs(k) = min( qv0, rh(k)*qs(k) )
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
        else
             if ( (is_master()) ) write(*,*) n, k, pk(k)
             call mpp_error(FATAL, 'Super-Cell case: pk < 0')
@@ -5783,6 +6726,7 @@ end subroutine terminator_tracers
  do k=1,km
     tp(k) = tp(k)*pk1(k)    ! temperature
     tp(k) = max(Tmin, tp(k))
+   if (is_master()) print*, k, exp(cp_air/rdgas*log(pk1(k))), tp(k), qp(k)
  enddo
 
 #endif

@@ -54,8 +54,13 @@ module fv_arrays_mod
 
      real, allocatable :: zxg(:,:)
 
+<<<<<<< HEAD
      integer :: id_u_dt_sg, id_v_dt_sg, id_t_dt_sg, id_qv_dt_sg
      integer :: id_ws, id_te, id_amdt, id_mdt, id_divg, id_aam
+=======
+     integer :: id_u_dt_sg, id_v_dt_sg, id_t_dt_sg, id_qv_dt_sg, id_diss
+     integer :: id_ws, id_te, id_amdt, id_divg_mean, id_divg, id_aam
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
      logical :: initialized = .false.
      real  sphum, liq_wat, ice_wat       ! GFDL physics
      real  rainwat, snowwat, graupel, hailwat
@@ -287,9 +292,13 @@ module fv_arrays_mod
    integer :: kord_tr = 8    !< The vertical remapping scheme for tracers. The default is 8.
                              !< 9 or 11 recommended. It is often recommended to use the same
                              !< value for 'kord_tr' as for 'kord_tm'.
+<<<<<<< HEAD
    real    :: scale_z = 0.   !< diff_z = scale_z**2 * 0.25 (only used for Riemann solver)
    real    :: w_max = 75.    !< Not used.
    real    :: z_min = 0.05   !< Not used.
+=======
+   real    :: d2bg_zq = 0.0  !< Implicit vertical diffusion for scalars (currently vertical velocity only)
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
    real    :: lim_fac = 1.0  !< linear scheme limiting factor when using hord = 1. 1: hord = 5, 3: hord = 6
 
    integer :: nord=1         !< Order of divergence damping: 0 for second-order; 1 for fourth-order
@@ -330,10 +339,6 @@ module fv_arrays_mod
    real    :: d2_bg_k2 = 2.         !< Strength of second-order diffusion in the second sponge
                                     !< layer from the model top. This value must be specified, and
                                     !< should be less than 'd2_bg_k1'.
-   real    :: d2_divg_max_k1 = 0.15 !< d2_divg max value (k=1)
-   real    :: d2_divg_max_k2 = 0.08 !< d2_divg max value (k=2)
-   real    :: damp_k_k1 = 0.2       !< damp_k value (k=1)
-   real    :: damp_k_k2 = 0.12      !< damp_k value (k=2)
 
 !> Additional (after the fact) terrain filter (to further smooth the terrain after cold start)
    integer ::    n_zs_filter=0      !< Number of times to apply a diffusive filter to the topography
@@ -633,6 +638,7 @@ module fv_arrays_mod
                                !< Values of 0 or smaller disable this feature. If n_sponge < 0
                                !< then the mixing is applied only to the top n_sponge layers of the
                                !< domain. Set to -1 (inactive) by default. The proper range is 0 to 3600.
+   integer :: fv_sg_adj_weak = -1   !< Option for weaker (longer timescale) 2dz filter below sg_cutoff. Disabled if < 0.
    real    :: sg_cutoff = -1   !< cutoff level for fv_sg_adj (2dz filter; overrides n_sponge)
    integer :: na_init = 0   !< Number of forward-backward dynamics steps used to initialize
                             !< adiabatic solver. This is useful for spinning up the nonhydrostatic
@@ -673,6 +679,8 @@ module fv_arrays_mod
                           !< converted to heat. Acts as a dissipative heating mechanism in
                           !< the dynamical core. The default is 0. Proper range is 0 to 1.
                           !< Note that this is a local, physically correct, energy fixer.
+   logical :: prevent_diss_cooling = .false. !< Flag to enable limiter to prevent dissipative cooling if
+                                             !< d_con > 0. Turned off by default to retain previous behavior.
    real    :: ke_bg = 0.  !<  background KE production (m^2/s^3) over a small step
                           !< Use this to conserve total energy if consv_te=0
    real    :: consv_te = 0.   !< Fraction of total energy lost during the adiabatic integration
@@ -732,12 +740,13 @@ module fv_arrays_mod
    logical :: fill_gfs = .true. ! default behavior
    logical :: check_negative = .false.   !< Whether to print the most negativ global value of microphysical tracers.
    logical :: non_ortho = .true.
-   logical :: moist_phys = .true.     !< Run with moist physics
+   logical :: moist_phys = .true.     !< Run with moist physics. This is *only* false in idealized (solo_core)
+                                      !< simulations with adiabatic = .true. or in a held_suarez simulation. When false,
+                                      !< the virtual temperature effect is disabled, the moist effect in total energy
+                                      !< is neglected, and water species are treated as passive tracers.
    logical :: do_Held_Suarez = .false.   !< Whether to use Held-Suarez forcing. Requires adiabatic
                                          !< to be false. The default is .false.; this option has no
                                          !< effect if not running solo_core.
-   logical :: do_reed_physics = .false.
-   logical :: reed_cond_only = .false.
    logical :: reproduce_sum = .true.  !< uses an exactly-reproducible global sum operation performed
                                       !< when computing the global energy for consv_te. This is used
                                       !< because the FMS routine mpp_sum() is not bit-wise reproducible
@@ -775,17 +784,6 @@ module fv_arrays_mod
                                    !< This may improve efficiency for very large numbers of tracers.
                                    !< The default value is .false.; currently not implemented.
 
-   logical :: old_divg_damp = .false. !< parameter to revert damping parameters back to values
-                                      !< defined in a previous revision
-                                      !< old_values:
-                                      !<    d2_bg_k1 = 6.           d2_bg_k2 = 4.
-                                      !<    d2_divg_max_k1 = 0.02   d2_divg_max_k2 = 0.01
-                                      !<    damp_k_k1 = 0.          damp_k_k2 = 0.
-                                      !< current_values:
-                                      !<    d2_bg_k1 = 4.           d2_bg_k2 = 2.
-                                      !<    d2_divg_max_k1 = 0.15   d2_divg_max_k2 = 0.08
-                                      !<    damp_k_k1 = 0.2         damp_k_k2 = 0.12
-
    logical :: fv_land = .false.   !< Whether to create terrain deviation and land fraction for
                                   !< output to mg_drag restart files, for use in mg_drag and in the land
                                   !< model. The default is .false; .true. is recommended when, and only
@@ -818,8 +816,6 @@ module fv_arrays_mod
                                         !< (ua and va) to the restart files. This is useful for data
                                         !< assimilation cycling systems which do not handle staggered winds.
                                         !< The default is .false.
-   logical :: use_new_ncep = .false.  !< use the NCEP ICs created after 2014/10/22, if want to read CWAT (not used??)
-   logical :: use_ncep_phy = .false.  !< if .T., separate CWAT by weights of liq_wat and liq_ice in FV_IC (not used??)
    logical :: fv_diag_ic = .false.    !< reconstruct IC from fv_diagnostics on lat-lon grid
    logical :: external_ic = .false.   !< Whether to initialize the models state using the data
                                       !< in an externally specified file, given in res_latlon_dynamics.
@@ -886,6 +882,7 @@ module fv_arrays_mod
                                !< Useful for perturbing initial conditions. -1 by default;
                                !< disabled if 0 or negative.
 
+<<<<<<< HEAD
    logical :: butterfly_effect = .false.   !< Flip the least-significant-bit of the lowest level temperature
                                            !< at the center of the domain (the center of tile 1), if set to .true.
                                            !< The default value is .false.
@@ -909,6 +906,8 @@ module fv_arrays_mod
                             !< The default value is 4 (recommended); fourth-order interpolation
                             !< is used unless c2l_ord = 2.
 
+=======
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
   real(kind=R_GRID) :: dx_const = 1000.   !< Specifies the (uniform) grid-cell-width in the x-direction
                                           !< on a doubly-periodic grid (grid_type = 4) in meters.
                                           !< The default value is 1000.
@@ -944,11 +943,15 @@ module fv_arrays_mod
   integer, pointer :: grid_number
 
   !f1p
+<<<<<<< HEAD
   logical  :: adj_mass_vmr = .false. !TER: This is to reproduce answers for verona patch.  This default can be changed
                                      !     to .true. in the next city release if desired
 
   !integer, pointer :: test_case
   !real,    pointer :: alpha
+=======
+  integer  :: adj_mass_vmr = 0 !0: no correction; 1: AM4/CM4 correction; 2: correction based on convertion of VMR to dry mixing ratio
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
 
   end type fv_flags_type
 
@@ -1052,12 +1055,8 @@ module fv_arrays_mod
      type(fv_nest_BC_type_3D), allocatable, dimension(:) :: q_BC
 #ifndef SW_DYNAMICS
      type(fv_nest_BC_type_3D) :: pt_BC, w_BC, delz_BC
-#ifdef USE_COND
      type(fv_nest_BC_type_3D) :: q_con_BC
-#ifdef MOIST_CAPPA
      type(fv_nest_BC_type_3D) :: cappa_BC
-#endif
-#endif
 #endif
 
      !points to same parent grid as does Atm%parent_grid
@@ -1098,6 +1097,51 @@ module fv_arrays_mod
     real, _ALLOCATABLE :: t_dt(:,:,:)
     real, _ALLOCATABLE :: u_dt(:,:,:)
     real, _ALLOCATABLE :: v_dt(:,:,:)
+<<<<<<< HEAD
+=======
+
+    real, _ALLOCATABLE :: qcw(:,:,:)
+    real, _ALLOCATABLE :: qci(:,:,:)
+    real, _ALLOCATABLE :: qcr(:,:,:)
+    real, _ALLOCATABLE :: qcs(:,:,:)
+    real, _ALLOCATABLE :: qcg(:,:,:)
+    real, _ALLOCATABLE :: rew(:,:,:)
+    real, _ALLOCATABLE :: rei(:,:,:)
+    real, _ALLOCATABLE :: rer(:,:,:)
+    real, _ALLOCATABLE :: res(:,:,:)
+    real, _ALLOCATABLE :: reg(:,:,:)
+    real, _ALLOCATABLE :: cld(:,:,:)
+
+    real, _ALLOCATABLE :: mppcw(:,:)     _NULL
+    real, _ALLOCATABLE :: mppew(:,:)     _NULL
+    real, _ALLOCATABLE :: mppe1(:,:)     _NULL
+    real, _ALLOCATABLE :: mpper(:,:)     _NULL
+    real, _ALLOCATABLE :: mppdi(:,:)     _NULL
+    real, _ALLOCATABLE :: mppd1(:,:)     _NULL
+    real, _ALLOCATABLE :: mppds(:,:)     _NULL
+    real, _ALLOCATABLE :: mppdg(:,:)     _NULL
+    real, _ALLOCATABLE :: mppsi(:,:)     _NULL
+    real, _ALLOCATABLE :: mpps1(:,:)     _NULL
+    real, _ALLOCATABLE :: mppss(:,:)     _NULL
+    real, _ALLOCATABLE :: mppsg(:,:)     _NULL
+    real, _ALLOCATABLE :: mppfw(:,:)     _NULL
+    real, _ALLOCATABLE :: mppfr(:,:)     _NULL
+    real, _ALLOCATABLE :: mppmi(:,:)     _NULL
+    real, _ALLOCATABLE :: mppms(:,:)     _NULL
+    real, _ALLOCATABLE :: mppmg(:,:)     _NULL
+    real, _ALLOCATABLE :: mppm1(:,:)     _NULL
+    real, _ALLOCATABLE :: mppm2(:,:)     _NULL
+    real, _ALLOCATABLE :: mppm3(:,:)     _NULL
+    real, _ALLOCATABLE :: mppar(:,:)     _NULL
+    real, _ALLOCATABLE :: mppas(:,:)     _NULL
+    real, _ALLOCATABLE :: mppag(:,:)     _NULL
+    real, _ALLOCATABLE :: mpprs(:,:)     _NULL
+    real, _ALLOCATABLE :: mpprg(:,:)     _NULL
+    real, _ALLOCATABLE :: mppxr(:,:)     _NULL
+    real, _ALLOCATABLE :: mppxs(:,:)     _NULL
+    real, _ALLOCATABLE :: mppxg(:,:)     _NULL
+
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
   end type inline_mp_type
 
   type phys_diag_type
@@ -1123,6 +1167,7 @@ module fv_arrays_mod
      real, _ALLOCATABLE :: nudge_delp_dt(:,:,:)
      real, _ALLOCATABLE :: nudge_u_dt(:,:,:)
      real, _ALLOCATABLE :: nudge_v_dt(:,:,:)
+     real, _ALLOCATABLE :: nudge_qv_dt(:,:,:)
 
   end type nudge_diag_type
 
@@ -1224,6 +1269,30 @@ module fv_arrays_mod
 
   end type fv_regional_bc_bounds_type
 
+<<<<<<< HEAD
+=======
+  type fv_thermo_type
+
+     !Option flags. If hydrostatic is set, for backwards-compatibility
+     ! the defaults are changed in fv_thermo_init() to both be false.
+     ! In either case, fv_thermo_nml will override the defaults.
+     logical :: use_cond = .true.
+     logical :: moist_kappa = .true.
+
+     !Simulation flags
+     logical :: pt_is_potential = .false.
+     logical :: pt_is_virtual   = .false.
+     logical :: pt_is_density   = .false.
+
+     real :: zvir = 0.0 !choose a better default
+
+     !integer, dimension(:), allocatable :: nwat_for_delp
+
+     logical :: is_initialized = .false.
+
+  end type fv_thermo_type
+
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
   type fv_atmos_type
 
      logical :: allocated = .false.
@@ -1293,6 +1362,7 @@ module fv_arrays_mod
     real, _ALLOCATABLE :: ts(:,:)       _NULL  !< skin temperature (sst) from NCEP/GFS (K) -- tile
 
 ! For stochastic kinetic energy backscatter (SKEB)
+    real, _ALLOCATABLE :: heat_source(:,:,:) _NULL !< dissipative heating
     real, _ALLOCATABLE :: diss_est(:,:,:) _NULL !< dissipation estimate taken from 'heat_source'
 
 !-----------------------------------------------------------------------
@@ -1395,7 +1465,11 @@ module fv_arrays_mod
      type(phys_diag_type) :: phys_diag
      type(nudge_diag_type) :: nudge_diag
      type(fv_coarse_graining_type) :: coarse_graining
+<<<<<<< HEAD
 
+=======
+     type(fv_thermo_type) :: thermostruct
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
   end type fv_atmos_type
 
 contains
@@ -1528,7 +1602,8 @@ contains
     endif
 
     ! Allocate others
-    allocate ( Atm%diss_est(isd:ied  ,jsd:jed  ,npz) )
+    allocate ( Atm%heat_source(isd:ied,jsd:jed,npz) )
+    allocate ( Atm%diss_est(isd:ied,jsd:jed,npz) )
     allocate ( Atm%ts(is:ie,js:je) )
     allocate ( Atm%phis(isd:ied  ,jsd:jed  ) )
     allocate ( Atm%omga(isd:ied  ,jsd:jed  ,npz) ); Atm%omga=0.
@@ -1557,10 +1632,53 @@ contains
     allocate (  Atm%ak(npz_2d+1) )
     allocate (  Atm%bk(npz_2d+1) )
 
+<<<<<<< HEAD
     allocate ( Atm%inline_mp%prer(is:ie,js:je) )
     allocate ( Atm%inline_mp%prei(is:ie,js:je) )
     allocate ( Atm%inline_mp%pres(is:ie,js:je) )
     allocate ( Atm%inline_mp%preg(is:ie,js:je) )
+=======
+    if (Atm%flagstruct%do_inline_mp) then
+       allocate ( Atm%inline_mp%prew(is:ie,js:je) )
+       allocate ( Atm%inline_mp%prer(is:ie,js:je) )
+       allocate ( Atm%inline_mp%prei(is:ie,js:je) )
+       allocate ( Atm%inline_mp%pres(is:ie,js:je) )
+       allocate ( Atm%inline_mp%preg(is:ie,js:je) )
+       allocate ( Atm%inline_mp%prefluxw(is:ie,js:je,npz) )
+       allocate ( Atm%inline_mp%prefluxr(is:ie,js:je,npz) )
+       allocate ( Atm%inline_mp%prefluxi(is:ie,js:je,npz) )
+       allocate ( Atm%inline_mp%prefluxs(is:ie,js:je,npz) )
+       allocate ( Atm%inline_mp%prefluxg(is:ie,js:je,npz) )
+    endif
+    allocate ( Atm%inline_mp%mppcw(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mppew(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mppe1(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mpper(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mppdi(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mppd1(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mppds(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mppdg(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mppsi(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mpps1(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mppss(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mppsg(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mppfw(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mppfr(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mppmi(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mppms(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mppmg(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mppm1(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mppm2(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mppm3(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mppar(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mppas(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mppag(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mpprs(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mpprg(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mppxr(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mppxs(is:ie,js:je) )
+    allocate ( Atm%inline_mp%mppxg(is:ie,js:je) )
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
 
     !--------------------------
     ! Non-hydrostatic dynamics:
@@ -1581,13 +1699,19 @@ contains
        !         allocate ( mono(isd:ied, jsd:jed, npz))
     endif
 
-#ifdef USE_COND
+    if ( Atm%thermostruct%use_cond ) then
       allocate ( Atm%q_con(isd:ied,jsd:jed,1:npz) )
+<<<<<<< HEAD
       ! q_con will be initialized to 0, in the following omp loop
 #else
       allocate ( Atm%q_con(isd:isd,jsd:jsd,1) )
       Atm%q_con = 0.
 #endif
+=======
+   else
+      allocate ( Atm%q_con(isd:isd,jsd:jsd,1) )
+   endif
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
 
 ! Notes by SJL
 ! Place the memory in the optimal shared mem space
@@ -1654,6 +1778,58 @@ contains
         enddo
         enddo
      enddo
+<<<<<<< HEAD
+=======
+     if (Atm%flagstruct%do_inline_mp) then
+        do j=js, je
+           do i=is, ie
+              Atm%inline_mp%prew(i,j) = real_big
+              Atm%inline_mp%prer(i,j) = real_big
+              Atm%inline_mp%prei(i,j) = real_big
+              Atm%inline_mp%pres(i,j) = real_big
+              Atm%inline_mp%preg(i,j) = real_big
+              Atm%inline_mp%prefluxw(i,j,:) = real_big
+              Atm%inline_mp%prefluxr(i,j,:) = real_big
+              Atm%inline_mp%prefluxi(i,j,:) = real_big
+              Atm%inline_mp%prefluxs(i,j,:) = real_big
+              Atm%inline_mp%prefluxg(i,j,:) = real_big
+           enddo
+        enddo
+     endif
+     do j=js, je
+        do i=is, ie
+           Atm%inline_mp%mppcw(i,j) = real_big
+           Atm%inline_mp%mppew(i,j) = real_big
+           Atm%inline_mp%mppe1(i,j) = real_big
+           Atm%inline_mp%mpper(i,j) = real_big
+           Atm%inline_mp%mppdi(i,j) = real_big
+           Atm%inline_mp%mppd1(i,j) = real_big
+           Atm%inline_mp%mppds(i,j) = real_big
+           Atm%inline_mp%mppdg(i,j) = real_big
+           Atm%inline_mp%mppsi(i,j) = real_big
+           Atm%inline_mp%mpps1(i,j) = real_big
+           Atm%inline_mp%mppss(i,j) = real_big
+           Atm%inline_mp%mppsg(i,j) = real_big
+           Atm%inline_mp%mppfw(i,j) = real_big
+           Atm%inline_mp%mppfr(i,j) = real_big
+           Atm%inline_mp%mppmi(i,j) = real_big
+           Atm%inline_mp%mppms(i,j) = real_big
+           Atm%inline_mp%mppmg(i,j) = real_big
+           Atm%inline_mp%mppm1(i,j) = real_big
+           Atm%inline_mp%mppm2(i,j) = real_big
+           Atm%inline_mp%mppm3(i,j) = real_big
+           Atm%inline_mp%mppar(i,j) = real_big
+           Atm%inline_mp%mppas(i,j) = real_big
+           Atm%inline_mp%mppag(i,j) = real_big
+           Atm%inline_mp%mpprs(i,j) = real_big
+           Atm%inline_mp%mpprg(i,j) = real_big
+           Atm%inline_mp%mppxr(i,j) = real_big
+           Atm%inline_mp%mppxs(i,j) = real_big
+           Atm%inline_mp%mppxg(i,j) = real_big
+        enddo
+     enddo
+
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
      do j=js, je
         do i=is, ie
            Atm%inline_mp%prer(i,j) = real_big
@@ -1852,12 +2028,13 @@ contains
 #ifndef SW_DYNAMICS
 
        call allocate_fv_nest_BC_type(Atm%neststruct%pt_BC,Atm,ns,0,0,dummy)
-#ifdef USE_COND
-       call allocate_fv_nest_BC_type(Atm%neststruct%q_con_BC,Atm,ns,0,0,dummy)
-#ifdef MOIST_CAPPA
-       call allocate_fv_nest_BC_type(Atm%neststruct%cappa_BC,Atm,ns,0,0,dummy)
-#endif
-#endif
+!About USE_COND and MOIST_CAPPA: We want to initialize these to length 1 in each dimension if the flags are not defined.
+       if ( Atm%thermostruct%use_cond) then
+          call allocate_fv_nest_BC_type(Atm%neststruct%q_con_BC,Atm,ns,0,0,dummy) !only initialize if using USE_COND
+       endif
+       if ( Atm%thermostruct%moist_kappa) then
+          call allocate_fv_nest_BC_type(Atm%neststruct%cappa_BC,Atm,ns,0,0,dummy) !only initialize if using MOIST_CAPPA
+       endif
        if (.not.Atm%flagstruct%hydrostatic) then
           call allocate_fv_nest_BC_type(Atm%neststruct%w_BC,Atm,ns,0,0,dummy)
           call allocate_fv_nest_BC_type(Atm%neststruct%delz_BC,Atm,ns,0,0,dummy)
@@ -1927,6 +2104,7 @@ contains
     deallocate (  Atm%cy )
     deallocate (  Atm%ak )
     deallocate (  Atm%bk )
+<<<<<<< HEAD
 
     deallocate ( Atm%inline_mp%prer )
     deallocate ( Atm%inline_mp%prei )
@@ -1934,6 +2112,51 @@ contains
     deallocate ( Atm%inline_mp%preg )
 
     deallocate ( Atm%parent2nest_2d )
+=======
+    deallocate ( Atm%heat_source )
+    deallocate ( Atm%diss_est )
+
+    if (Atm%flagstruct%do_inline_mp) then
+       deallocate ( Atm%inline_mp%prew )
+       deallocate ( Atm%inline_mp%prer )
+       deallocate ( Atm%inline_mp%prei )
+       deallocate ( Atm%inline_mp%pres )
+       deallocate ( Atm%inline_mp%preg )
+       deallocate ( Atm%inline_mp%prefluxw )
+       deallocate ( Atm%inline_mp%prefluxr )
+       deallocate ( Atm%inline_mp%prefluxi )
+       deallocate ( Atm%inline_mp%prefluxs )
+       deallocate ( Atm%inline_mp%prefluxg )
+    endif
+    deallocate ( Atm%inline_mp%mppcw )
+    deallocate ( Atm%inline_mp%mppew )
+    deallocate ( Atm%inline_mp%mppe1 )
+    deallocate ( Atm%inline_mp%mpper )
+    deallocate ( Atm%inline_mp%mppdi )
+    deallocate ( Atm%inline_mp%mppd1 )
+    deallocate ( Atm%inline_mp%mppds )
+    deallocate ( Atm%inline_mp%mppdg )
+    deallocate ( Atm%inline_mp%mppsi )
+    deallocate ( Atm%inline_mp%mpps1 )
+    deallocate ( Atm%inline_mp%mppss )
+    deallocate ( Atm%inline_mp%mppsg )
+    deallocate ( Atm%inline_mp%mppfw )
+    deallocate ( Atm%inline_mp%mppfr )
+    deallocate ( Atm%inline_mp%mppmi )
+    deallocate ( Atm%inline_mp%mppms )
+    deallocate ( Atm%inline_mp%mppmg )
+    deallocate ( Atm%inline_mp%mppm1 )
+    deallocate ( Atm%inline_mp%mppm2 )
+    deallocate ( Atm%inline_mp%mppm3 )
+    deallocate ( Atm%inline_mp%mppar )
+    deallocate ( Atm%inline_mp%mppas )
+    deallocate ( Atm%inline_mp%mppag )
+    deallocate ( Atm%inline_mp%mpprs )
+    deallocate ( Atm%inline_mp%mpprg )
+    deallocate ( Atm%inline_mp%mppxr )
+    deallocate ( Atm%inline_mp%mppxs )
+    deallocate ( Atm%inline_mp%mppxg )
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
 
     deallocate ( Atm%u_srf )
     deallocate ( Atm%v_srf )
@@ -2106,12 +2329,12 @@ contains
 
 #ifndef SW_DYNAMICS
        call deallocate_fv_nest_BC_type(Atm%neststruct%pt_BC)
-#ifdef USE_COND
-       call deallocate_fv_nest_BC_type(Atm%neststruct%q_con_BC)
-#ifdef MOIST_CAPPA
-       call deallocate_fv_nest_BC_type(Atm%neststruct%cappa_BC)
-#endif
-#endif
+       if ( Atm%thermostruct%use_cond ) then
+          call deallocate_fv_nest_BC_type(Atm%neststruct%q_con_BC)
+       endif
+       if ( Atm%thermostruct%moist_kappa ) then
+          call deallocate_fv_nest_BC_type(Atm%neststruct%cappa_BC)
+       endif
        if (.not.Atm%flagstruct%hydrostatic) then
           call deallocate_fv_nest_BC_type(Atm%neststruct%w_BC)
           call deallocate_fv_nest_BC_type(Atm%neststruct%delz_BC)

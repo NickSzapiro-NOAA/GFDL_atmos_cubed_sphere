@@ -804,8 +804,21 @@ contains
                         1., Atm(n)%gridstruct%area_64, Atm(n)%domain)
       enddo
 #endif
+<<<<<<< HEAD
       call prt_maxmin('U ', Atm(n)%u(isc:iec,jsc:jec,1:npz), isc, iec, jsc, jec, 0, npz, 1.)
       call prt_maxmin('V ', Atm(n)%v(isc:iec,jsc:jec,1:npz), isc, iec, jsc, jec, 0, npz, 1.)
+=======
+      call prt_maxmin('U (local) ', Atm(n)%u(isc:iec,jsc:jec,1:npz), isc, iec, jsc, jec, 0, npz, 1.)
+      call prt_maxmin('V (local) ', Atm(n)%v(isc:iec,jsc:jec,1:npz), isc, iec, jsc, jec, 0, npz, 1.)
+      ! compute ua, va
+      call cubed_to_latlon(Atm(n)%u, Atm(n)%v, Atm(n)%ua, Atm(n)%va, &
+           Atm(n)%gridstruct, &
+           Atm(n)%npx, Atm(n)%npy, npz, 1, &
+           Atm(n)%gridstruct%grid_type, Atm(n)%domain, &
+           Atm(n)%gridstruct%bounded_domain, 4, Atm(n)%bd)
+      call prt_maxmin('UA ', Atm(n)%ua, isc, iec, jsc, jec, Atm(n)%ng, npz, 1.)
+      call prt_maxmin('VA ', Atm(n)%va, isc, iec, jsc, jec, Atm(n)%ng, npz, 1.)
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
 
       if ( (.not.Atm(n)%flagstruct%hydrostatic) .and. Atm(n)%flagstruct%make_nh ) then
          call mpp_error(NOTE, "  Initializing w to 0")
@@ -840,7 +853,7 @@ contains
               Atm(n)%gridstruct, &
               Atm(n)%npx, Atm(n)%npy, npz, 1, &
               Atm(n)%gridstruct%grid_type, Atm(n)%domain, &
-              Atm(n)%gridstruct%bounded_domain, Atm(n)%flagstruct%c2l_ord, Atm(n)%bd)
+              Atm(n)%gridstruct%bounded_domain, 4, Atm(n)%bd)
          do j=jsc,jec
             do i=isc,iec
                Atm(n)%u_srf(i,j) = Atm(n)%ua(i,j,npz)

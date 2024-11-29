@@ -155,6 +155,8 @@ module fv_control_mod
                                   mpp_max
    use fv_diagnostics_mod,  only: fv_diag_init_gn
    use coarse_grained_restart_files_mod, only: deallocate_coarse_restart_type
+   use tp_core_mod,         only: tp_mono_schemes, tp_PD_schemes, tp_unlim_schemes, tp_valid_schemes
+   use fv_thermodynamics_mod, only: fv_thermo_init
 
 #ifdef MULTI_GASES
    use constants_mod,       only: rvgas, cp_air
@@ -219,7 +221,7 @@ module fv_control_mod
      integer, dimension(MAX_NNEST) :: tile_coarse = 0
      integer, dimension(MAX_NTILE) :: npes_nest_tile = 0
 
-     real :: sdt
+     real :: sdt, rdt
      integer :: unit, ens_root_pe, tile_id(1)
 
      character(len=32) :: nml_filename = 'input.nml'
@@ -244,9 +246,13 @@ module fv_control_mod
      integer , pointer :: kord_tm
      integer , pointer :: hord_tr
      integer , pointer :: kord_tr
+<<<<<<< HEAD
      real    , pointer :: scale_z
      real    , pointer :: w_max
      real    , pointer :: z_min
+=======
+     real    , pointer :: d2bg_zq
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
      real    , pointer :: lim_fac
 
      integer , pointer :: nord
@@ -258,10 +264,6 @@ module fv_control_mod
      real    , pointer :: trdm2
      real    , pointer :: d2_bg_k1
      real    , pointer :: d2_bg_k2
-     real    , pointer :: d2_divg_max_k1
-     real    , pointer :: d2_divg_max_k2
-     real    , pointer :: damp_k_k1
-     real    , pointer :: damp_k_k2
      integer , pointer ::    n_zs_filter
      integer , pointer :: nord_zs_filter
      logical , pointer :: full_zs_filter
@@ -318,6 +320,7 @@ module fv_control_mod
      integer , pointer :: ntiles
      integer , pointer :: nf_omega
      integer , pointer :: fv_sg_adj
+     integer , pointer :: fv_sg_adj_weak
      real    , pointer :: sg_cutoff
 
      integer , pointer :: na_init
@@ -330,6 +333,7 @@ module fv_control_mod
 
      real    , pointer :: delt_max
      real    , pointer :: d_con
+     logical , pointer :: prevent_diss_cooling
      real    , pointer :: ke_bg
      real    , pointer :: consv_te
      real    , pointer :: tau
@@ -361,7 +365,6 @@ module fv_control_mod
      logical , pointer :: remap_t
      logical , pointer :: z_tracer
 
-     logical , pointer :: old_divg_damp
      logical , pointer :: fv_land
      logical , pointer :: nudge
      logical , pointer :: nudge_ic
@@ -369,10 +372,13 @@ module fv_control_mod
      logical , pointer :: nggps_ic
    logical , pointer :: hrrrv3_ic
      logical , pointer :: ecmwf_ic
+<<<<<<< HEAD
+=======
+     logical , pointer :: do_diss_est
+     logical , pointer :: use_gfsO3
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
      logical , pointer :: gfs_phil
      logical , pointer :: agrid_vel_rst
-     logical , pointer :: use_new_ncep
-     logical , pointer :: use_ncep_phy
      logical , pointer :: fv_diag_ic
      logical , pointer :: external_ic
      logical , pointer :: external_eta
@@ -392,9 +398,6 @@ module fv_control_mod
      logical , pointer :: molecular_diffusion
      real,     pointer :: dz_min
      integer,  pointer :: psm_bc
-
-     integer , pointer :: a2b_ord
-     integer , pointer :: c2l_ord
 
      integer, pointer :: ndims
 
@@ -579,6 +582,7 @@ module fv_control_mod
 #endif
      call read_namelist_fv_grid_nml
      call read_namelist_fv_core_nml(Atm(this_grid)) ! do options processing here too?
+<<<<<<< HEAD
 #ifdef MULTI_GASES
      call read_namelist_multi_gases_nml(Atm(this_grid)%nml_filename, &
            Atm(this_grid)%flagstruct%ncnst,  Atm(this_grid)%flagstruct%nwat)
@@ -593,6 +597,12 @@ module fv_control_mod
 #endif
      call read_namelist_test_case_nml(Atm(this_grid)%nml_filename)
  
+=======
+     call read_namelist_test_case_nml
+     call read_namelist_integ_phys_nml
+     call fv_thermo_init(Atm(this_grid)%thermostruct,Atm(this_grid)%flagstruct) !thermo namelist and setup
+
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
      call mpp_get_current_pelist(Atm(this_grid)%pelist, commID=commID) ! for commID
      call mp_start(commID,halo_update_type)
 
@@ -695,8 +705,10 @@ module fv_control_mod
      call tm_register_tracers (MODEL_ATMOS, Atm(this_grid)%flagstruct%ncnst, Atm(this_grid)%flagstruct%nt_prog, &
           Atm(this_grid)%flagstruct%pnats, num_family)
      if(is_master()) then
-        write(*,*) 'ncnst=', ncnst,' num_prog=',Atm(this_grid)%flagstruct%nt_prog,' pnats=',Atm(this_grid)%flagstruct%pnats,' dnats=',dnats,&
-             ' num_family=',num_family
+        write(*,200) ncnst, Atm(this_grid)%flagstruct%nt_prog, Atm(this_grid)%flagstruct%pnats
+        write(*,201) dnats, num_family
+200     format('ncnst = ', I4, ' num_prog   = ', I4, ' pnats = ', I4)
+201     format('dnats = ', I4, ' num_family = ', I4)
         print*, ''
      endif
      if (dnrts < 0) dnrts = dnats
@@ -786,30 +798,39 @@ module fv_control_mod
 
      ! 8. grid_utils_init()
      ! Initialize the SW (2D) part of the model
-     call grid_utils_init(Atm(this_grid), Atm(this_grid)%flagstruct%npx, Atm(this_grid)%flagstruct%npy, Atm(this_grid)%flagstruct%npz, Atm(this_grid)%flagstruct%non_ortho, Atm(this_grid)%flagstruct%grid_type, Atm(this_grid)%flagstruct%c2l_ord)
+     call grid_utils_init(Atm(this_grid), Atm(this_grid)%flagstruct%npx, Atm(this_grid)%flagstruct%npy, Atm(this_grid)%flagstruct%npz, Atm(this_grid)%flagstruct%non_ortho, Atm(this_grid)%flagstruct%grid_type)
 
-     ! Finish up initialization; write damping coefficients dependent upon
+     ! Finish up initialization; write solver information and damping coefficients
 
      if ( is_master() ) then
-        sdt =  dt_atmos/real(Atm(this_grid)%flagstruct%n_split*Atm(this_grid)%flagstruct%k_split*abs(p_split))
         write(*,*) ' '
-        write(*,*) 'Divergence damping Coefficients'
-        write(*,*) 'For small dt=', sdt
-        write(*,*) 'External mode del-2 (m**2/s)=',  Atm(this_grid)%flagstruct%d_ext*Atm(this_grid)%gridstruct%da_min_c/sdt
-        write(*,*) 'Internal mode del-2 SMAG dimensionless coeff=',  Atm(this_grid)%flagstruct%dddmp
-        write(*,*) 'Internal mode del-2 background diff=', Atm(this_grid)%flagstruct%d2_bg*Atm(this_grid)%gridstruct%da_min_c/sdt
+        write(*,300) Atm(this_grid)%flagstruct%hydrostatic, Atm(this_grid)%thermostruct%use_cond, Atm(this_grid)%thermostruct%moist_kappa
+300     format(' hydrostatic = ',L1,' use_cond = ',L1,' moist_kappa = ',L1)
 
-        if (nord==1) then
-           write(*,*) 'Internal mode del-4 background diff=', Atm(this_grid)%flagstruct%d4_bg
+        rdt =  dt_atmos/real(Atm(this_grid)%flagstruct%k_split*abs(p_split))
+        sdt =  rdt/real(Atm(this_grid)%flagstruct%n_split)
+        write(*,*) ' '
+        write(*,*) 'Acoustic (small) dt = ', sdt
+        write(*,*) 'Remapping dt        = ', rdt
+
+        if (Atm(this_grid)%flagstruct%fv_debug) then
+           write(*,*) ' '
+           write(*,*) 'Divergence damping Coefficients'
+           write(*,*) 'External mode del-2 (m**2/s)=',  Atm(this_grid)%flagstruct%d_ext*Atm(this_grid)%gridstruct%da_min_c/sdt
+           write(*,*) 'Internal mode del-2 SMAG dimensionless coeff=',  Atm(this_grid)%flagstruct%dddmp
+           write(*,*) 'Internal mode del-2 background diff=', Atm(this_grid)%flagstruct%d2_bg*Atm(this_grid)%gridstruct%da_min_c/sdt
+
+           if (nord==1) then
+              write(*,*) 'Internal mode del-4 background diff=', Atm(this_grid)%flagstruct%d4_bg
+           endif
+           if (Atm(this_grid)%flagstruct%nord==2) write(*,*) 'Internal mode del-6 background diff=', Atm(this_grid)%flagstruct%d4_bg
+           if (Atm(this_grid)%flagstruct%nord==3) write(*,*) 'Internal mode del-8 background diff=', Atm(this_grid)%flagstruct%d4_bg
+           write(*,*) 'tracer del-2 diff=', Atm(this_grid)%flagstruct%trdm2
+
            write(*,*) 'Vorticity del-4 (m**4/s)=', (Atm(this_grid)%flagstruct%vtdm4*Atm(this_grid)%gridstruct%da_min)**2/sdt*1.E-6
+           write(*,*) 'beta=', Atm(this_grid)%flagstruct%beta
+           write(*,*) ' '
         endif
-        if (Atm(this_grid)%flagstruct%nord==2) write(*,*) 'Internal mode del-6 background diff=', Atm(this_grid)%flagstruct%d4_bg
-        if (Atm(this_grid)%flagstruct%nord==3) write(*,*) 'Internal mode del-8 background diff=', Atm(this_grid)%flagstruct%d4_bg
-        write(*,*) 'tracer del-2 diff=', Atm(this_grid)%flagstruct%trdm2
-
-        write(*,*) 'Vorticity del-4 (m**4/s)=', (Atm(this_grid)%flagstruct%vtdm4*Atm(this_grid)%gridstruct%da_min)**2/sdt*1.E-6
-        write(*,*) 'beta=', Atm(this_grid)%flagstruct%beta
-        write(*,*) ' '
      endif
 
      !Initialize restart
@@ -837,9 +858,13 @@ module fv_control_mod
        kord_tm                       => Atm%flagstruct%kord_tm
        hord_tr                       => Atm%flagstruct%hord_tr
        kord_tr                       => Atm%flagstruct%kord_tr
+<<<<<<< HEAD
        scale_z                       => Atm%flagstruct%scale_z
        w_max                         => Atm%flagstruct%w_max
        z_min                         => Atm%flagstruct%z_min
+=======
+       d2bg_zq                       => Atm%flagstruct%d2bg_zq
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
        lim_fac                       => Atm%flagstruct%lim_fac
        nord                          => Atm%flagstruct%nord
        nord_tr                       => Atm%flagstruct%nord_tr
@@ -850,10 +875,6 @@ module fv_control_mod
        trdm2                         => Atm%flagstruct%trdm2
        d2_bg_k1                      => Atm%flagstruct%d2_bg_k1
        d2_bg_k2                      => Atm%flagstruct%d2_bg_k2
-       d2_divg_max_k1                => Atm%flagstruct%d2_divg_max_k1
-       d2_divg_max_k2                => Atm%flagstruct%d2_divg_max_k2
-       damp_k_k1                     => Atm%flagstruct%damp_k_k1
-       damp_k_k2                     => Atm%flagstruct%damp_k_k2
        n_zs_filter                   => Atm%flagstruct%n_zs_filter
        nord_zs_filter                => Atm%flagstruct%nord_zs_filter
        full_zs_filter                => Atm%flagstruct%full_zs_filter
@@ -910,6 +931,7 @@ module fv_control_mod
        ntiles                        => Atm%flagstruct%ntiles
        nf_omega                      => Atm%flagstruct%nf_omega
        fv_sg_adj                     => Atm%flagstruct%fv_sg_adj
+       fv_sg_adj_weak                => Atm%flagstruct%fv_sg_adj_weak
        sg_cutoff                     => Atm%flagstruct%sg_cutoff
        na_init                       => Atm%flagstruct%na_init
        nudge_dz                      => Atm%flagstruct%nudge_dz
@@ -920,6 +942,7 @@ module fv_control_mod
        tau_h2o                       => Atm%flagstruct%tau_h2o
        delt_max                      => Atm%flagstruct%delt_max
        d_con                         => Atm%flagstruct%d_con
+       prevent_diss_cooling          => Atm%flagstruct%prevent_diss_cooling
        ke_bg                         => Atm%flagstruct%ke_bg
        consv_te                      => Atm%flagstruct%consv_te
        tau                           => Atm%flagstruct%tau
@@ -945,12 +968,14 @@ module fv_control_mod
        reproduce_sum                 => Atm%flagstruct%reproduce_sum
        adjust_dry_mass               => Atm%flagstruct%adjust_dry_mass
        fv_debug                      => Atm%flagstruct%fv_debug
+<<<<<<< HEAD
        fv_timers                     => Atm%flagstruct%fv_timers
+=======
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
        srf_init                      => Atm%flagstruct%srf_init
        mountain                      => Atm%flagstruct%mountain
        remap_t                       => Atm%flagstruct%remap_t
        z_tracer                      => Atm%flagstruct%z_tracer
-       old_divg_damp                 => Atm%flagstruct%old_divg_damp
        fv_land                       => Atm%flagstruct%fv_land
        nudge                         => Atm%flagstruct%nudge
        nudge_ic                      => Atm%flagstruct%nudge_ic
@@ -958,10 +983,13 @@ module fv_control_mod
        nggps_ic                      => Atm%flagstruct%nggps_ic
        hrrrv3_ic                     => Atm%flagstruct%hrrrv3_ic
        ecmwf_ic                      => Atm%flagstruct%ecmwf_ic
+<<<<<<< HEAD
+=======
+       do_diss_est                   => Atm%flagstruct%do_diss_est
+       use_gfsO3                     => Atm%flagstruct%use_gfsO3
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
        gfs_phil                      => Atm%flagstruct%gfs_phil
        agrid_vel_rst                 => Atm%flagstruct%agrid_vel_rst
-       use_new_ncep                  => Atm%flagstruct%use_new_ncep
-       use_ncep_phy                  => Atm%flagstruct%use_ncep_phy
        fv_diag_ic                    => Atm%flagstruct%fv_diag_ic
        external_ic                   => Atm%flagstruct%external_ic
        external_eta                  => Atm%flagstruct%external_eta
@@ -981,12 +1009,15 @@ module fv_control_mod
        make_hybrid_z                 => Atm%flagstruct%make_hybrid_z
        nudge_qv                      => Atm%flagstruct%nudge_qv
        add_noise                     => Atm%flagstruct%add_noise
+<<<<<<< HEAD
        butterfly_effect              => Atm%flagstruct%butterfly_effect
        molecular_diffusion           => Atm%flagstruct%molecular_diffusion
        dz_min                        => Atm%flagstruct%dz_min
        psm_bc                        => Atm%flagstruct%psm_bc
        a2b_ord                       => Atm%flagstruct%a2b_ord
        c2l_ord                       => Atm%flagstruct%c2l_ord
+=======
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
        ndims                         => Atm%flagstruct%ndims
 
        dx_const                      => Atm%flagstruct%dx_const
@@ -1093,6 +1124,7 @@ module fv_control_mod
             use_logp, p_fac, a_imp, k_split, n_split, m_split, q_split, print_freq, write_3d_diags, &
             do_schmidt, do_cube_transform, &
             hord_mt, hord_vt, hord_tm, hord_dp, hord_tr, shift_fac, stretch_fac, target_lat, target_lon, &
+<<<<<<< HEAD
             kord_mt, kord_wz, kord_tm, kord_tr, fv_debug, fv_timers, fv_land, nudge, do_sat_adj, do_inline_mp, do_f3d, &
             external_ic, read_increment, ncep_ic, nggps_ic, hrrrv3_ic, ecmwf_ic, use_new_ncep, use_ncep_phy, fv_diag_ic, &
             external_eta, res_latlon_dynamics, res_latlon_tracers, scale_z, w_max, z_min, lim_fac, &
@@ -1115,6 +1147,30 @@ module fv_control_mod
             regional_bcs_from_gsi, write_restart_with_bcs, nrows_blend,  &
             write_coarse_restart_files,&
             write_coarse_diagnostics,&
+=======
+            kord_mt, kord_wz, kord_tm, kord_tr, remap_te, fv_debug, fv_land, &
+            nudge, do_f3d, external_ic, is_ideal_case, read_increment, &
+            ncep_ic, nggps_ic, hrrrv3_ic, ecmwf_ic, do_diss_est, use_gfsO3, fv_diag_ic, &
+            external_eta, res_latlon_dynamics, res_latlon_tracers, d2bg_zq, lim_fac, &
+            dddmp, smag2d, d2_bg, d4_bg, vtdm4, trdm2, d_ext, delt_max, beta, non_ortho, n_sponge, &
+            warm_start, adjust_dry_mass, mountain, d_con, prevent_diss_cooling, ke_bg, nord, nord_tr, convert_ke, use_old_omega, &
+            dry_mass, grid_type, do_Held_Suarez, &
+            consv_te, fill, filter_phys, fill_dp, fill_wz, fill_gfs, consv_am, RF_fast, &
+            range_warn, dwind_2d, inline_q, z_tracer, reproduce_sum, adiabatic, do_vort_damp, no_dycore,   &
+            tau, fast_tau_w_sec, tau_h2o, rf_cutoff, nf_omega, hydrostatic, fv_sg_adj, fv_sg_adj_weak, &
+            sg_cutoff, breed_vortex_inline,  &
+            na_init, nudge_dz, hybrid_z, Make_NH, n_zs_filter, nord_zs_filter, full_zs_filter, reset_eta,         &
+            pnats, dnats, dnrts, remap_t, p_ref, d2_bg_k1, d2_bg_k2,  &
+            dx_const, dy_const, umax, deglat, domain_deg,     &
+            deglon_start, deglon_stop, deglat_start, deglat_stop, &
+            phys_hydrostatic, use_hydro_pressure, make_hybrid_z, add_noise, &
+            nested, twowaynest, nudge_qv, &
+            nestbctype, nestupdate, nsponge, s_weight, &
+            check_negative, nudge_ic, halo_update_type, gfs_phil, agrid_vel_rst, &
+            do_uni_zfull, adj_mass_vmr, update_blend, regional,&
+            bc_update_interval,  nrows_blend, write_restart_with_bcs, regional_bcs_from_gsi, &
+            write_coarse_restart_files, write_coarse_diagnostics,&
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
             write_only_coarse_intermediate_restarts, &
             write_coarse_agrid_vel_rst, write_coarse_dgrid_vel_rst, increment_file_on_native_grid, &
             pass_full_omega_to_physics_in_non_hydrostatic_mode, ignore_rst_cksum
@@ -1188,15 +1244,7 @@ module fv_control_mod
           write(*,199) 'Using p_split = ', p_split
        endif
 
-       if (old_divg_damp) then
-          if (is_master()) write(*,*) " fv_control: using AM2/AM3 damping methods "
-          d2_bg_k1 = 6.         ! factor for d2_bg (k=1)  - default(4.)
-          d2_bg_k2 = 4.         ! factor for d2_bg (k=2)  - default(2.)
-          d2_divg_max_k1 = 0.02 ! d2_divg max value (k=1) - default(0.05)
-          d2_divg_max_k2 = 0.01 ! d2_divg max value (k=2) - default(0.02)
-          damp_k_k1 = 0.        ! damp_k value (k=1)      - default(0.05)
-          damp_k_k2 = 0.        ! damp_k value (k=2)      - default(0.025)
-       elseif (n_sponge == 0 ) then
+       if (n_sponge == 0 ) then
           if ( d2_bg_k1 > 1. ) d2_bg_k1 = 0.20
           if ( d2_bg_k2 > 1. ) d2_bg_k2 = 0.015
        endif
@@ -1231,6 +1279,84 @@ module fv_control_mod
        target_lon = target_lon * pi/180.
        target_lat = target_lat * pi/180.
 
+<<<<<<< HEAD
+=======
+       !Checks for deprecated options
+       if (abs(kord_tr) <= 7) then
+          write(err_str,'(A, i2, A)') "**DEPRECATED KORD_TR = ", kord_tr, "**"
+          call mpp_error(NOTE, trim(err_str))
+          call mpp_error(NOTE, " The old PPM remapping operators will be removed in a future release.")
+       endif
+       if (.not. hydrostatic .and. abs(kord_wz) <= 7) then
+          write(err_str,'(A, i2, A)') "**DEPRECATED KORD_WZ = ", kord_wz, "**"
+          call mpp_error(NOTE, trim(err_str))
+          call mpp_error(NOTE, " The old PPM remapping operators will be removed in a future release.")
+       endif
+       if (abs(kord_tm) <= 7) then
+          write(err_str,'(A, i2, A)') "**DEPRECATED KORD_TM = ", kord_tm, "**"
+          call mpp_error(NOTE, trim(err_str))
+          call mpp_error(NOTE, " The old PPM remapping operators will be removed in a future release.")
+       endif
+       if (abs(kord_mt) <= 7) then
+          write(err_str,'(A, i2, A)') "**DEPRECATED KORD_MT = ", kord_mt, "**"
+          call mpp_error(NOTE, trim(err_str))
+          call mpp_error(NOTE, " The old PPM remapping operators will be removed in a future release.")
+       endif
+
+       if (convert_ke) then
+          call mpp_error(NOTE, " The convert_ke option will be removed in a future release.")
+          call mpp_error(NOTE, " Use d_con > 0. instead.")
+       endif
+
+       !Check over tracer options for unwise values
+       if (ANY(tp_unlim_schemes == hord_tr)) then
+          call mpp_error(NOTE, "** NON-MONOTONE/NON-POSITIVE TRACER ADVECTION **")
+          call mpp_error(NOTE, " The value of hord_tr will not prevent negatives.  " )
+          call mpp_error(NOTE, " Consider a monotonic or positive-definite scheme. ")
+          call mpp_error(NOTE, " Recommended: Mono = 8; PD = -5.")
+       endif
+       if (.not. ANY(tp_valid_schemes == hord_tr)) then
+          call mpp_error(FATAL, "** Invalid hord_tr ** Use hord_tr > 0 or hord_tr == -5")
+       endif
+       if (.not. ANY(tp_valid_schemes == hord_dp)) then
+          call mpp_error(FATAL, "** Invalid hord_dp ** Use hord_dp > 0 or hord_tr == -5")
+       endif
+       if (.not. ANY(tp_valid_schemes == hord_tm)) then
+          call mpp_error(FATAL, "** Invalid hord_tm ** Use hord_tm > 0")
+       endif
+       if (.not. ANY(tp_valid_schemes == hord_mt)) then
+          call mpp_error(FATAL, "** Invalid hord_mt ** Use hord_mt > 0")
+       endif
+       if (.not. ANY(tp_valid_schemes == hord_vt)) then
+          call mpp_error(FATAL, "** Invalid hord_vt ** Use hord_vt > 0")
+       endif
+       if (ANY(tp_PD_schemes == hord_tm) .and. .not. hydrostatic) then
+          call mpp_error(NOTE, "** POSITIVE-DEFINITE hord_tm SELECTED **")
+          call mpp_error(NOTE, " This may give unphysical results  " )
+          call mpp_error(NOTE, " Consider a monotonic or unlimited scheme. ")
+          call mpp_error(NOTE, " Recommended: Mono = 8; unlim = 5, 6, or 10.")
+       endif
+       if (ANY(tp_PD_schemes == hord_mt)) then
+          call mpp_error(NOTE, "** POSITIVE-DEFINITE hord_mt SELECTED **")
+          call mpp_error(NOTE, " This may give unphysical results  " )
+          call mpp_error(NOTE, " Consider a monotonic or unlimited scheme. ")
+          call mpp_error(NOTE, " Recommended: Mono = 8; unlim = 5, 6, or 10.")
+       endif
+       if (ANY(tp_PD_schemes == hord_vt)) then
+          call mpp_error(NOTE, "** POSITIVE-DEFINITE hord_vt SELECTED **")
+          call mpp_error(NOTE, " This may give unphysical results  " )
+          call mpp_error(NOTE, " Consider a monotonic or unlimited scheme. ")
+          call mpp_error(NOTE, " Recommended: Mono = 8; unlim = 5, 6, or 10.")
+       endif
+
+       if (.not. moist_phys) then
+          call mpp_error(NOTE, "** Deprecated moist_phys = .false. **")
+          call mpp_error(NOTE, "   The moist_phys = .false. capability is being")
+          call mpp_error(NOTE, "   removed and will be replaced with a separate")
+          call mpp_error(NOTE, "   option to turn off the virtual effect soon.")
+       endif
+
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
      end subroutine read_namelist_fv_core_nml
 
      subroutine setup_update_regions

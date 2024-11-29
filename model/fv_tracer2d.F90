@@ -80,8 +80,6 @@ private
 
 public :: tracer_2d, tracer_2d_nested, tracer_2d_1L
 
-real, allocatable, dimension(:,:,:) :: nest_fx_west_accum, nest_fx_east_accum, nest_fx_south_accum, nest_fx_north_accum
-
 contains
 
 !>@brief The subroutine 'tracer_2d_1L' performs 2-D horizontal-to-lagrangian transport.
@@ -90,7 +88,7 @@ contains
 !! of split tracer timesteps. This potentially accelerates tracer advection when there
 !! is a large difference in layer-maximum wind speeds (cf. polar night jet).
 subroutine tracer_2d_1L(q, dp1, mfx, mfy, cx, cy, gridstruct, bd, domain, npx, npy, npz,   &
-                        nq,  hord, q_split, dt, id_divg, q_pack, dp1_pack, nord_tr, trdm, lim_fac)
+                        nq,  hord, q_split, dt, id_divg_mean, q_pack, dp1_pack, nord_tr, trdm, lim_fac)
 
       type(fv_grid_bounds_type), intent(IN) :: bd
       integer, intent(IN) :: npx
@@ -99,7 +97,7 @@ subroutine tracer_2d_1L(q, dp1, mfx, mfy, cx, cy, gridstruct, bd, domain, npx, n
       integer, intent(IN) :: nq    !< number of tracers to be advected
       integer, intent(IN) :: hord, nord_tr
       integer, intent(IN) :: q_split
-      integer, intent(IN) :: id_divg
+      integer, intent(IN) :: id_divg_mean
       real   , intent(IN) :: dt, trdm
       real   , intent(IN) :: lim_fac
       type(group_halo_update_type), intent(inout) :: q_pack, dp1_pack
@@ -122,7 +120,7 @@ subroutine tracer_2d_1L(q, dp1, mfx, mfy, cx, cy, gridstruct, bd, domain, npx, n
       real :: xfx(bd%is:bd%ie+1,bd%jsd:bd%jed  ,npz)
       real :: yfx(bd%isd:bd%ied,bd%js: bd%je+1, npz)
       real :: cmax(npz)
-      real :: frac
+      real :: frac(npz), rdt
       integer :: nsplt
       integer :: i,j,k,it,iq
 
@@ -189,9 +187,15 @@ subroutine tracer_2d_1L(q, dp1, mfx, mfy, cx, cy, gridstruct, bd, domain, npx, n
      endif
   enddo  ! k-loop
 
+<<<<<<< HEAD
     if (trdm>1.e-4) then
                         call timing_on('COMM_TOTAL')
                             call timing_on('COMM_TRACER')
+=======
+   if (trdm>1.e-4) then
+      call timing_on('COMM_TOTAL')
+      call timing_on('COMM_TRACER')
+>>>>>>> b1a2e39 (relase of FV3 Team development of dynamical core)
       call complete_group_halo_update(dp1_pack, domain)
                            call timing_off('COMM_TRACER')
                        call timing_off('COMM_TOTAL')
@@ -200,35 +204,37 @@ subroutine tracer_2d_1L(q, dp1, mfx, mfy, cx, cy, gridstruct, bd, domain, npx, n
   call mp_reduce_max(cmax,npz)
 
 !$OMP parallel do default(none) shared(is,ie,js,je,isd,ied,jsd,jed,npz,cx,xfx, &
-!$OMP                                  cy,yfx,mfx,mfy,cmax)   &
-!$OMP                          private(nsplt, frac)
+!$OMP                                  cy,yfx,mfx,mfy,cmax,frac)   &
+!$OMP                          private(nsplt)
   do k=1,npz
 
      nsplt = int(1. + cmax(k))
      if ( nsplt > 1 ) then
-        frac  = 1. / real(nsplt)
+        frac(k)  = 1. / real(nsplt)
         do j=jsd,jed
            do i=is,ie+1
-               cx(i,j,k) =  cx(i,j,k) * frac
-              xfx(i,j,k) = xfx(i,j,k) * frac
+               cx(i,j,k) =  cx(i,j,k) * frac(k)
+              xfx(i,j,k) = xfx(i,j,k) * frac(k)
            enddo
         enddo
         do j=js,je
            do i=is,ie+1
-              mfx(i,j,k) = mfx(i,j,k) * frac
+              mfx(i,j,k) = mfx(i,j,k) * frac(k)
            enddo
         enddo
         do j=js,je+1
            do i=isd,ied
-              cy(i,j,k) =  cy(i,j,k) * frac
-             yfx(i,j,k) = yfx(i,j,k) * frac
+              cy(i,j,k) =  cy(i,j,k) * frac(k)
+             yfx(i,j,k) = yfx(i,j,k) * frac(k)
            enddo
         enddo
         do j=js,je+1
            do i=is,ie
-              mfy(i,j,k) = mfy(i,j,k) * frac
+              mfy(i,j,k) = mfy(i,j,k) * frac(k)
            enddo
         enddo
+     else
+        frac(k) = 1.
      endif
 
   enddo
@@ -318,11 +324,25 @@ subroutine tracer_2d_1L(q, dp1, mfx, mfy, cx, cy, gridstruct, bd, domain, npx, n
      enddo  ! time-split loop
   enddo    ! k-loop
 
+   if ( id_divg_mean > 0 ) then
+
+!$OMP parallel do default(none) shared(is,ie,js,je,npz,dp1,xfx,yfx,rarea,frac,dt) &
+!$OMP                           private(rdt)
+        do k=1,npz
+           rdt = 1./(dt*frac(k))
+           do j=js,je
+           do i=is,ie
+              dp1(i,j,k) = (xfx(i+1,j,k)-xfx(i,j,k) + yfx(i,j+1,k)-yfx(i,j,k))*rarea(i,j)*rdt
+           enddo
+           enddo
+        enddo
+   endif
+
 end subroutine tracer_2d_1L
 
 !>@brief The subroutine 'tracer_2d' is the standard routine for sub-cycled tracer advection.
 subroutine tracer_2d(q, dp1, mfx, mfy, cx, cy, gridstruct, bd, domain, npx, npy, npz,   &
-                     nq,  hord, q_split, dt, id_divg, q_pack, dp1_pack, nord_tr, trdm, lim_fac)
+                     nq,  hord, q_split, dt, id_divg_mean, q_pack, dp1_pack, nord_tr, trdm, lim_fac)
 
       type(fv_grid_bounds_type), intent(IN) :: bd
       integer, intent(IN) :: npx
@@ -331,7 +351,7 @@ subroutine tracer_2d(q, dp1, mfx, mfy, cx, cy, gridstruct, bd, domain, npx, npy,
       integer, intent(IN) :: nq    !< number of tracers to be advected
       integer, intent(IN) :: hord, nord_tr
       integer, intent(IN) :: q_split
-      integer, intent(IN) :: id_divg
+      integer, intent(IN) :: id_divg_mean
       real   , intent(IN) :: dt, trdm
       real   , intent(IN) :: lim_fac
       type(group_halo_update_type), intent(inout) :: q_pack, dp1_pack
@@ -354,7 +374,7 @@ subroutine tracer_2d(q, dp1, mfx, mfy, cx, cy, gridstruct, bd, domain, npx, npy,
       real :: yfx(bd%isd:bd%ied,bd%js: bd%je+1, npz)
       real :: cmax(npz)
       real :: c_global
-      real :: frac, rdt
+      real :: frac(npz), rdt
       integer :: ksplt(npz)
       integer :: nsplt
       integer :: i,j,k,it,iq
@@ -425,7 +445,6 @@ subroutine tracer_2d(q, dp1, mfx, mfy, cx, cy, gridstruct, bd, domain, npx, npy,
        ksplt(k) = 1
 
     enddo
-
 !--------------------------------------------------------------------------------
 
 ! Determine global nsplt:
@@ -447,8 +466,7 @@ subroutine tracer_2d(q, dp1, mfx, mfy, cx, cy, gridstruct, bd, domain, npx, npy,
 !--------------------------------------------------------------------------------
 
     if( nsplt /= 1 ) then
-!$OMP parallel do default(none) shared(is,ie,js,je,isd,ied,jsd,jed,npz,cx,xfx,mfx,cy,yfx,mfy,cmax,nsplt,ksplt) &
-!$OMP                          private( frac )
+!$OMP parallel do default(none) shared(is,ie,js,je,isd,ied,jsd,jed,npz,cx,xfx,mfx,cy,yfx,mfy,cmax,nsplt,ksplt,frac)
         do k=1,npz
 
 #ifdef GLOBAL_CFL
@@ -456,33 +474,37 @@ subroutine tracer_2d(q, dp1, mfx, mfy, cx, cy, gridstruct, bd, domain, npx, npy,
 #else
            ksplt(k) = int(1. + cmax(k))
 #endif
-           frac  = 1. / real(ksplt(k))
+           frac(k)  = 1. / real(ksplt(k))
 
            do j=jsd,jed
               do i=is,ie+1
-                 cx(i,j,k) =   cx(i,j,k) * frac
-                 xfx(i,j,k) = xfx(i,j,k) * frac
+                 cx(i,j,k) =   cx(i,j,k) * frac(k)
+                 xfx(i,j,k) = xfx(i,j,k) * frac(k)
               enddo
            enddo
            do j=js,je
               do i=is,ie+1
-                 mfx(i,j,k) = mfx(i,j,k) * frac
+                 mfx(i,j,k) = mfx(i,j,k) * frac(k)
               enddo
            enddo
 
            do j=js,je+1
               do i=isd,ied
-                 cy(i,j,k) =  cy(i,j,k) * frac
-                yfx(i,j,k) = yfx(i,j,k) * frac
+                 cy(i,j,k) =  cy(i,j,k) * frac(k)
+                yfx(i,j,k) = yfx(i,j,k) * frac(k)
               enddo
            enddo
            do j=js,je+1
               do i=is,ie
-                mfy(i,j,k) = mfy(i,j,k) * frac
+                mfy(i,j,k) = mfy(i,j,k) * frac(k)
               enddo
            enddo
 
         enddo
+    else
+       do k=1,npz
+          frac(k) = 1.0
+       enddo
     endif
 
     if (trdm>1.e-4) then
@@ -565,12 +587,25 @@ subroutine tracer_2d(q, dp1, mfx, mfy, cx, cy, gridstruct, bd, domain, npx, npy,
 
    enddo  ! nsplt
 
+   if ( id_divg_mean > 0 ) then
+
+!$OMP parallel do default(none) shared(is,ie,js,je,npz,dp1,xfx,yfx,rarea,frac,dt) &
+!$OMP                           private(rdt)
+        do k=1,npz
+           rdt = 1./(dt*frac(k))
+           do j=js,je
+           do i=is,ie
+              dp1(i,j,k) = (xfx(i+1,j,k)-xfx(i,j,k) + yfx(i,j+1,k)-yfx(i,j,k))*rarea(i,j)*rdt
+           enddo
+           enddo
+        enddo
+   endif
 
 end subroutine tracer_2d
 
 
 subroutine tracer_2d_nested(q, dp1, mfx, mfy, cx, cy, gridstruct, bd, domain, npx, npy, npz,   &
-                     nq,  hord, q_split, dt, id_divg, q_pack, dp1_pack, nord_tr, trdm, &
+                     nq,  hord, q_split, dt, id_divg_mean, q_pack, dp1_pack, nord_tr, trdm, &
                      k_split, neststruct, parent_grid, n_map, lim_fac)
 
       type(fv_grid_bounds_type), intent(IN) :: bd
@@ -580,7 +615,7 @@ subroutine tracer_2d_nested(q, dp1, mfx, mfy, cx, cy, gridstruct, bd, domain, np
       integer, intent(IN) :: nq    !< number of tracers to be advected
       integer, intent(IN) :: hord, nord_tr
       integer, intent(IN) :: q_split, k_split, n_map
-      integer, intent(IN) :: id_divg
+      integer, intent(IN) :: id_divg_mean
       real   , intent(IN) :: dt, trdm
       real   , intent(IN) :: lim_fac
       type(group_halo_update_type), intent(inout) :: q_pack, dp1_pack
@@ -830,8 +865,8 @@ subroutine tracer_2d_nested(q, dp1, mfx, mfy, cx, cy, gridstruct, bd, domain, np
 
    enddo  ! nsplt
 
-   if ( id_divg > 0 ) then
-        rdt = 1./(frac*dt)
+   if ( id_divg_mean > 0 ) then
+        rdt = 1./dt
 
 !$OMP parallel do default(none) shared(is,ie,js,je,npz,dp1,xfx,yfx,rarea,rdt)
         do k=1,npz
